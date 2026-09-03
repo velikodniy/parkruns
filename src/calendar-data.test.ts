@@ -32,19 +32,52 @@ Deno.test("calendar data is empty when there are no runs", () => {
   assertEquals(buildCalendarYearData([]), []);
 });
 
-Deno.test("calendar keeps New Year's Day runs in their calendar year", () => {
-  const years = buildCalendarYearData([
-    run("2021-12-31T00:00:00.000Z", 1),
-    run("2022-01-01T00:00:00.000Z", 2),
-  ]);
-  const occupiedWeeks = years.flatMap(({ year, weeks }) =>
-    weeks.filter(({ count }) => count > 0).map(({ runs }) => ({ year, runs }))
-  );
+Deno.test("calendar shares all runs in a cross-year overlap week", () => {
+  const newYearEveRun = run("2021-12-31T00:00:00.000Z", 1);
+  const newYearDayRun = run("2022-01-01T00:00:00.000Z", 2);
+  const years = buildCalendarYearData([newYearEveRun, newYearDayRun]);
+  const previousYearLastWeek = years[0].weeks.at(-1);
+  const currentYearFirstWeek = years[1].weeks[0];
 
-  assertEquals(occupiedWeeks, [
-    { year: 2021, runs: [run("2021-12-31T00:00:00.000Z", 1)] },
-    { year: 2022, runs: [run("2022-01-01T00:00:00.000Z", 2)] },
+  assertEquals(previousYearLastWeek?.week, currentYearFirstWeek.week);
+  assertEquals(previousYearLastWeek?.runs, [newYearEveRun, newYearDayRun]);
+  assertEquals(previousYearLastWeek?.count, 2);
+  assertEquals(currentYearFirstWeek.runs, [newYearEveRun, newYearDayRun]);
+  assertEquals(currentYearFirstWeek.count, 2);
+});
+
+Deno.test("calendar credits a New Year run to the same week in both rows", () => {
+  const boundaryRun = run("2026-01-03T00:00:00.000Z", 2);
+  const years = buildCalendarYearData([
+    run("2025-01-04T00:00:00.000Z", 1),
+    boundaryRun,
   ]);
+  const previousYearLastWeek = years[0].weeks.at(-1);
+  const currentYearFirstWeek = years[1].weeks[0];
+
+  assertEquals(previousYearLastWeek?.week, currentYearFirstWeek.week);
+  assertEquals(previousYearLastWeek?.runs, [boundaryRun]);
+  assertEquals(previousYearLastWeek?.count, 1);
+  assertEquals(currentYearFirstWeek.runs, [boundaryRun]);
+  assertEquals(currentYearFirstWeek.count, 1);
+});
+
+Deno.test("calendar keeps distinct weeks separate at a Sunday boundary", () => {
+  const previousYearRun = run("2022-12-31T00:00:00.000Z", 1);
+  const currentYearRun = run("2023-01-01T00:00:00.000Z", 2);
+  const years = buildCalendarYearData([previousYearRun, currentYearRun]);
+  const previousYearLastWeek = years[0].weeks.at(-1);
+  const currentYearFirstWeek = years[1].weeks[0];
+
+  assertEquals(
+    previousYearLastWeek?.week,
+    new Date("2022-12-25T00:00:00.000Z"),
+  );
+  assertEquals(previousYearLastWeek?.runs, [previousYearRun]);
+  assertEquals(previousYearLastWeek?.count, 1);
+  assertEquals(currentYearFirstWeek.week, new Date("2023-01-01T00:00:00.000Z"));
+  assertEquals(currentYearFirstWeek.runs, [currentYearRun]);
+  assertEquals(currentYearFirstWeek.count, 1);
 });
 
 Deno.test("calendar week structure does not depend on run order", () => {

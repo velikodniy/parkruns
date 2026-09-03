@@ -14,11 +14,16 @@ export type {
   EventContextResolver,
 } from "./event-context.ts";
 
-export { getCountryName } from "./countries.ts";
-
 export {
   getAllEventCountryISOs,
-  getAllEvents,
-  getRunEventContext,
+  getCountryName,
   getShortNameByLongName,
-} from "./events.ts";
+} from "./countries.ts";
+
+export {
+  apiEventToContext,
+  fallbackEventContext,
+  resolveEventContexts,
+} from "./resolve-events.ts";
+
+export { fetchEventCountryISOs, lookupEventsById } from "./events-api.ts";

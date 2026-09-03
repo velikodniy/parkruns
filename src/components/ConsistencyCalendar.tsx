@@ -67,7 +67,8 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
 
     const firstRunWeek = calendarYears
       .flatMap(({ weeks }) => weeks)
-      .find(({ count }) => count > 0)?.week.getTime() ?? 0;
+      .find(({ count }) => count > 0)
+      ?.week.getTime() ?? 0;
     const currentWeek = d3.utcSunday.floor(new Date()).getTime();
 
     const refYear = maxYear;
@@ -118,12 +119,10 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
 
         if (wd.count > 0) {
           fill = colorScale(wd.count);
+        } else if (weekTime < firstRunWeek || weekTime >= currentWeek) {
+          fill = colors.inactive; // gray
         } else {
-          if (weekTime < firstRunWeek || weekTime >= currentWeek) {
-            fill = colors.inactive; // gray
-          } else {
-            fill = colors.skipped;
-          }
+          fill = colors.skipped;
         }
 
         const rect = g
@@ -142,7 +141,9 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
             .on("mouseover", (event: MouseEvent) => {
               const weekEnd = d3.utcDay.offset(wd.week, 6);
               const dateRange = `${d3.utcFormat("%b %d")(wd.week)} — ${
-                d3.utcFormat("%b %d")(weekEnd)
+                d3.utcFormat(
+                  "%b %d",
+                )(weekEnd)
               }`;
               const runLines = wd.runs.map((r: Run) => {
                 const date = d3.utcFormat("%b %d")(
@@ -150,7 +151,9 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
                 );
                 return {
                   text: `${date}: ${r.eventName} ${
-                    formatTime(r.finishTimeSeconds)
+                    formatTime(
+                      r.finishTimeSeconds,
+                    )
                   }`,
                 };
               });

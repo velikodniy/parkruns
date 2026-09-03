@@ -3,9 +3,9 @@
     "dev": "deno run -A npm:@rsbuild/core/rsbuild dev",
     "build": "deno run -A npm:@rsbuild/core/rsbuild build",
     "download": "deno run -A scripts/download-data.ts",
-    "format:check": "deno fmt --check --ignore=src/lib/parkrun/events.json",
+    "format:check": "deno fmt --check",
     "lint": "deno lint",
-    "typecheck": "deno check src/index.tsx scripts/download-data.ts scripts/update-events-data.ts",
+    "typecheck": "deno check src/index.tsx scripts/download-data.ts",
     "test": "deno test -A",
     "verify": "deno task format:check && deno task lint && deno task typecheck && deno task test"
   },

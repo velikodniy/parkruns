@@ -1,9 +1,10 @@
 import "@std/dotenv/load";
 import { authenticate, getAthlete, getRuns } from "../src/lib/parkrun/api.ts";
 import {
+  fetchEventCountryISOs,
   getAllEventCountryISOs,
-  getRunEventContext,
   getShortNameByLongName,
+  resolveEventContexts,
 } from "../src/lib/parkrun/index.ts";
 import { resolveRegions } from "../src/lib/parkrun/regions.ts";
 import { writeTextFileAtomic } from "../src/lib/fs.ts";
@@ -34,11 +35,21 @@ async function downloadData(
   console.log("Fetching runs...");
   const runs = await getRuns(accessToken, numericId);
 
+  console.log("Resolving events from archive...");
+  const resolveEventContext = await resolveEventContexts(runs, {
+    log: console.log,
+  });
+
+  const dynamicCountries = await fetchEventCountryISOs();
+  const eventCountries = dynamicCountries.length > 0
+    ? dynamicCountries
+    : getAllEventCountryISOs();
+
   const profile = await buildProfile({
     athlete,
     runs,
-    eventCountries: getAllEventCountryISOs(),
-    resolveEventContext: getRunEventContext,
+    eventCountries,
+    resolveEventContext,
     getShortNameByLongName,
     fetchWeather: fetchWeatherForRuns,
     resolveRegions,

@@ -96,3 +96,13 @@ export function getUnvisitedEventCountryISOs(
 
   return eventCountries.filter((iso) => !visitedEventCountries.has(iso));
 }
+
+export function getAllEventCountryISOs(): string[] {
+  return [...new Set(Object.values(NUMERIC_TO_ISO))].sort((a, b) =>
+    (getCountryName(a) ?? a).localeCompare(getCountryName(b) ?? b)
+  );
+}
+
+export function getShortNameByLongName(longName: string): string | null {
+  return longName.replace(/ parkrun$/i, "").trim() || null;
+}
