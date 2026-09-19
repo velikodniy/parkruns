@@ -95,7 +95,7 @@ Deno.test("resolveEventContexts resolves runs via mock API", async () => {
         status: "FOUND",
         requestedId: 1,
         requestedDate: "2026-08-24",
-        event: mockBushy,
+        event: { ...mockBushy, shortName: "Historic Bushy" },
       },
       {
         status: "FOUND",
@@ -113,7 +113,7 @@ Deno.test("resolveEventContexts resolves runs via mock API", async () => {
 
     return Promise.resolve(
       new Response(
-        JSON.stringify({ data: { events: lookups } }),
+        JSON.stringify({ data: { events: lookups.toReversed() } }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
@@ -125,7 +125,7 @@ Deno.test("resolveEventContexts resolves runs via mock API", async () => {
 
   // Check first Bushy run
   const context1 = resolver(runs[0]!);
-  assertEquals(context1.displayName, "Bushy Park");
+  assertEquals(context1.displayName, "Historic Bushy");
   assertEquals(
     context1.resultsUrl,
     "https://www.parkrun.org.uk/bushy/results/100/",

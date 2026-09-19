@@ -84,16 +84,17 @@ Deno.test("lookupEventsById chunks requests larger than 100", async () => {
   const mockFetch: typeof fetch = (_input, init) => {
     callCount++;
     const body = JSON.parse(init?.body as string);
-    const count = body.variables.inputs.length;
     return Promise.resolve(
       new Response(
         JSON.stringify({
           data: {
-            events: Array.from({ length: count }, (_, i) => ({
+            events: body.variables.inputs.map((
+              input: { id: number; asOf: string },
+            ) => ({
               status: "FOUND",
-              requestedId: i,
-              requestedDate: "2026-08-24",
-              event: mockEvent,
+              requestedId: input.id,
+              requestedDate: input.asOf,
+              event: { ...mockEvent, id: input.id },
             })),
           },
         }),
@@ -110,6 +111,68 @@ Deno.test("lookupEventsById chunks requests larger than 100", async () => {
   const result = await lookupEventsById(inputs, { fetchImpl: mockFetch });
   assertEquals(callCount, 2);
   assertEquals(result.length, 150);
+  assertEquals(result[149].requestedId, 150);
+});
+
+Deno.test("lookupEventsById rejects malformed or incomplete batches", async () => {
+  const lookup = {
+    status: "FOUND",
+    requestedId: 1,
+    requestedDate: "2026-08-24",
+    event: mockEvent,
+  };
+  for (
+    const response of [
+      {},
+      { data: {} },
+      { data: { events: [] } },
+      { data: { events: [lookup, lookup] } },
+      { data: { events: [{ ...lookup, requestedId: 2 }] } },
+      { data: { events: [{ ...lookup, requestedDate: "2026-08-25" }] } },
+      { data: { events: [{ ...lookup, event: { ...mockEvent, id: 2 } }] } },
+      {
+        data: {
+          events: [{ ...lookup, event: { ...mockEvent, latitude: 91 } }],
+        },
+      },
+      {
+        data: {
+          events: [{
+            ...lookup,
+            event: { ...mockEvent, url: "javascript:alert(1)" },
+          }],
+        },
+      },
+      { data: { events: [{ ...lookup, event: null }] } },
+      { data: { events: [{ ...lookup, status: "NOT_FOUND" }] } },
+    ]
+  ) {
+    await assertRejects(() =>
+      lookupEventsById(
+        [{ id: 1, asOf: "2026-08-24" }],
+        { fetchImpl: () => Promise.resolve(Response.json(response)) },
+      )
+    );
+  }
+});
+
+Deno.test("fetchEventCountryISOs falls back after malformed data or GraphQL errors", async () => {
+  for (
+    const response of [
+      { data: { countries: [{ code: "97" }] } },
+      {
+        data: { countries: [{ code: 97 }] },
+        errors: [{ message: "Partial failure" }],
+      },
+    ]
+  ) {
+    assertEquals(
+      await fetchEventCountryISOs({
+        fetchImpl: () => Promise.resolve(Response.json(response)),
+      }),
+      [],
+    );
+  }
 });
 
 Deno.test("fetchEventCountryISOs maps country codes to ISOs", async () => {

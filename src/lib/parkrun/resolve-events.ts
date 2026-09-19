@@ -7,6 +7,7 @@ import type {
 } from "./event-context.ts";
 import {
   type ApiEvent,
+  eventLookupKey,
   type EventsApiOptions,
   lookupEventsById,
 } from "./events-api.ts";
@@ -51,14 +52,13 @@ export async function resolveEventContexts(
   const lookupMap = new Map<string, { id: number; asOf: string }>();
   for (const run of runs) {
     const asOf = run.eventDate.slice(0, 10);
-    const key = `${run.eventId}:${asOf}`;
+    const key = eventLookupKey(run.eventId, asOf);
     if (!lookupMap.has(key)) {
       lookupMap.set(key, { id: run.eventId, asOf });
     }
   }
 
-  const lookupEntries = [...lookupMap.entries()];
-  const inputs = lookupEntries.map(([, v]) => ({ id: v.id, asOf: v.asOf }));
+  const inputs = [...lookupMap.values()];
 
   options?.log?.(
     `Looking up ${inputs.length} event dates from parkrun-events archive...`,
@@ -66,21 +66,20 @@ export async function resolveEventContexts(
   const results = await lookupEventsById(inputs, options?.apiOptions);
 
   const eventMap = new Map<string, ApiEvent>();
-  let hits = 0;
-  for (let i = 0; i < lookupEntries.length; i++) {
-    const [key] = lookupEntries[i]!;
-    const result = results[i];
-    if (result && result.status === "FOUND" && result.event) {
-      eventMap.set(key, result.event);
-      hits++;
+  for (const result of results) {
+    if (result.status === "FOUND") {
+      eventMap.set(
+        eventLookupKey(result.requestedId, result.requestedDate),
+        result.event,
+      );
     }
   }
 
-  options?.log?.(`Archive: ${hits}/${inputs.length} events resolved.`);
+  options?.log?.(`Archive: ${eventMap.size}/${inputs.length} events resolved.`);
 
   return (input: EventContextInput): EventContext => {
     const asOf = input.eventDate ? input.eventDate.slice(0, 10) : null;
-    const key = asOf ? `${input.eventId}:${asOf}` : null;
+    const key = asOf ? eventLookupKey(input.eventId, asOf) : null;
     const event = key ? eventMap.get(key) : undefined;
 
     if (event) {

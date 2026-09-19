@@ -1,30 +1,50 @@
 import { fetchWithRetry, type RetryOptions } from "../http.ts";
 import { numericToISO } from "./countries.ts";
+import { z } from "zod";
 
 export const DEFAULT_GRAPHQL_ENDPOINT =
   "https://parkrun-events.vlcdn.dev/graphql";
 const BATCH_SIZE = 100;
 
-export interface ApiEvent {
-  readonly id: number;
-  readonly slug: string;
-  readonly name: string;
-  readonly shortName: string;
-  readonly location: string;
-  readonly latitude: number;
-  readonly longitude: number;
-  readonly countryCode: number;
-  readonly countryUrl: string;
-  readonly url: string;
-}
+const HttpUrlSchema = z.string().url().refine((value) =>
+  ["http:", "https:"].includes(new URL(value).protocol)
+);
 
-export interface ApiEventLookup {
-  readonly status: "FOUND" | "NOT_FOUND" | "NO_ARCHIVE_COVERAGE";
-  readonly requestedId?: number | null;
-  readonly requestedSlug?: string | null;
-  readonly requestedDate: string;
-  readonly event: ApiEvent | null;
-}
+const ApiEventSchema = z.object({
+  id: z.number().int().positive(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  shortName: z.string().min(1),
+  location: z.string(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  countryCode: z.number().int(),
+  countryUrl: HttpUrlSchema,
+  url: HttpUrlSchema,
+});
+
+const ApiEventLookupSchema = z.object({
+  requestedId: z.number().int().positive(),
+  requestedDate: z.string().date(),
+}).and(z.discriminatedUnion("status", [
+  z.object({ status: z.literal("FOUND"), event: ApiEventSchema }),
+  z.object({ status: z.literal("NOT_FOUND"), event: z.null() }),
+  z.object({ status: z.literal("NO_ARCHIVE_COVERAGE"), event: z.null() }),
+]));
+
+export type ApiEvent = z.infer<typeof ApiEventSchema>;
+export type ApiEventLookup = z.infer<typeof ApiEventLookupSchema>;
+
+const EventsResponseSchema = z.object({
+  events: z.array(ApiEventLookupSchema),
+});
+const CountriesResponseSchema = z.object({
+  countries: z.array(z.object({ code: z.number().int() })),
+});
+const GraphQLEnvelopeSchema = z.object({
+  data: z.unknown(),
+  errors: z.array(z.object({ message: z.string() })).optional(),
+});
 
 export interface EventLookupByIdInput {
   readonly id: number;
@@ -42,7 +62,6 @@ const EVENTS_BY_ID_QUERY = `
     events(inputs: $inputs) {
       status
       requestedId
-      requestedSlug
       requestedDate
       event {
         id
@@ -74,39 +93,56 @@ function getEndpoint(options?: EventsApiOptions): string {
     DEFAULT_GRAPHQL_ENDPOINT;
 }
 
+async function requestGraphQL<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  schema: z.ZodType<T>,
+  options?: EventsApiOptions,
+): Promise<T> {
+  const response = await fetchWithRetry(getEndpoint(options), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  }, {
+    ...options?.retryOptions,
+    fetchImpl: options?.fetchImpl ?? options?.retryOptions?.fetchImpl,
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `parkrun-events API error: ${response.status} ${response.statusText}`,
+    );
+  }
+
+  const envelope = GraphQLEnvelopeSchema.parse(await response.json());
+  if (envelope.errors?.length) {
+    throw new Error(
+      `parkrun-events API returned errors: ${
+        envelope.errors.map((error) => error.message).join(", ")
+      }`,
+    );
+  }
+  return schema.parse(envelope.data);
+}
+
+export function eventLookupKey(id: number, date: string): string {
+  return `${id}:${date}`;
+}
+
 export async function fetchEventCountryISOs(
   options?: EventsApiOptions,
 ): Promise<string[]> {
   try {
-    const endpoint = getEndpoint(options);
-    const response = await fetchWithRetry(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: COUNTRIES_QUERY }),
-      },
-      {
-        fetchImpl: options?.fetchImpl,
-        ...options?.retryOptions,
-      },
+    const data = await requestGraphQL(
+      COUNTRIES_QUERY,
+      {},
+      CountriesResponseSchema,
+      options,
     );
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status} ${response.statusText}`);
-    }
-
-    const json = await response.json() as {
-      data?: { countries: { code: number }[] };
-      errors?: unknown[];
-    };
-
-    if (json.data?.countries) {
-      const isos = json.data.countries
-        .map((c) => numericToISO(c.code))
-        .filter((iso): iso is string => iso !== null);
-      return [...new Set(isos)].sort();
-    }
+    const isos = data.countries
+      .map((country) => numericToISO(country.code))
+      .filter((iso): iso is string => iso !== null);
+    return [...new Set(isos)].sort();
   } catch (err) {
     console.warn("Failed to fetch countries from parkrun-events API:", err);
   }
@@ -119,7 +155,6 @@ export async function lookupEventsById(
 ): Promise<readonly ApiEventLookup[]> {
   if (inputs.length === 0) return [];
 
-  const endpoint = getEndpoint(options);
   const results: ApiEventLookup[] = [];
 
   for (let i = 0; i < inputs.length; i += BATCH_SIZE) {
@@ -129,40 +164,28 @@ export async function lookupEventsById(
       fallbackToEarliest: true,
     }));
 
-    const response = await fetchWithRetry(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: EVENTS_BY_ID_QUERY,
-          variables: { inputs: batch },
-        }),
-      },
-      {
-        fetchImpl: options?.fetchImpl,
-        ...options?.retryOptions,
-      },
+    const data = await requestGraphQL(
+      EVENTS_BY_ID_QUERY,
+      { inputs: batch },
+      EventsResponseSchema,
+      options,
     );
-
-    if (!response.ok) {
-      throw new Error(
-        `parkrun-events API error: ${response.status} ${response.statusText}`,
-      );
+    const remaining = new Set(
+      batch.map((input) => eventLookupKey(input.id, input.asOf)),
+    );
+    for (const lookup of data.events) {
+      const key = eventLookupKey(lookup.requestedId, lookup.requestedDate);
+      if (
+        !remaining.delete(key) ||
+        (lookup.event && lookup.event.id !== lookup.requestedId)
+      ) {
+        throw new Error("Unexpected event lookup identity in API response");
+      }
     }
-
-    const json = await response.json() as {
-      data?: { events: ApiEventLookup[] };
-      errors?: unknown[];
-    };
-
-    if (json.errors && json.errors.length > 0) {
-      throw new Error(
-        `parkrun-events API returned errors: ${JSON.stringify(json.errors)}`,
-      );
+    if (remaining.size > 0) {
+      throw new Error("Incomplete event lookup batch in API response");
     }
-
-    results.push(...(json.data?.events ?? []));
+    results.push(...data.events);
   }
 
   return results;
