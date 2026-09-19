@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import {
   computeRunStats,
   getTopFinishes,
+  nextRunMilestone,
   sortRunsByDateDesc,
 } from "./stats.ts";
 import type { Run } from "./types.ts";
@@ -55,6 +56,13 @@ Deno.test("computeRunStats - calculates total runs", () => {
   const runs = [createMockRun(), createMockRun(), createMockRun()];
   const stats = computeRunStats(runs);
   assertEquals(stats.totalRuns, 3);
+});
+
+Deno.test("nextRunMilestone - returns the first milestone above the total", () => {
+  assertEquals(nextRunMilestone(47), 50);
+  assertEquals(nextRunMilestone(50), 100);
+  assertEquals(nextRunMilestone(2_500), 5_000);
+  assertEquals(nextRunMilestone(5_000), 7_500);
 });
 
 Deno.test("computeRunStats - finds fastest time", () => {

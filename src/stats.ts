@@ -13,6 +13,16 @@ export function sortRunsByDateDesc(runs: Run[]): Run[] {
   );
 }
 
+const RUN_MILESTONES = [25, 50, 100, 250, 500, 1_000, 2_500, 5_000];
+
+/** The first standard run milestone above the completed run count. */
+export function nextRunMilestone(totalRuns: number): number {
+  const milestone = RUN_MILESTONES.find((milestone) => milestone > totalRuns);
+  if (milestone !== undefined) return milestone;
+
+  return (Math.floor(totalRuns / 2_500) + 1) * 2_500;
+}
+
 export interface TopFinish {
   /** 1 = fastest, 2 = second fastest, ... */
   rank: number;

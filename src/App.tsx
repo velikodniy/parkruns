@@ -24,6 +24,7 @@ import {
   ThemeToggle,
 } from "./components/index.ts";
 import { formatPace, formatTime } from "./format.ts";
+import { nextRunMilestone } from "./stats.ts";
 import {
   getCountryName,
   getUnvisitedEventCountryISOs,
@@ -64,6 +65,8 @@ export function App() {
       </Container>
     );
   }
+
+  const nextMilestone = nextRunMilestone(stats.totalRuns);
 
   return (
     <Container size="lg" py="xl">
@@ -143,7 +146,9 @@ export function App() {
         <StatsCard
           label="Runs"
           value={stats.totalRuns}
-          secondary={`${stats.uniqueEvents} events`}
+          secondary={`${
+            nextMilestone - stats.totalRuns
+          } runs to ${nextMilestone}`}
         />
         <StatsCard
           label="Fastest"
