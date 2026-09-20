@@ -34,8 +34,21 @@ export function retryDelayMs(
   return Math.min(maxDelayMs, baseDelayMs * 2 ** attempt);
 }
 
-function delay(ms: number): Promise<void> {
-  return ms <= 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, ms));
+function delay(ms: number, signal?: AbortSignal | null): Promise<void> {
+  signal?.throwIfAborted();
+  if (ms <= 0) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function reason(error: unknown): string {
@@ -62,23 +75,33 @@ export async function fetchWithRetry(
   } = options;
 
   for (let attempt = 0;; attempt++) {
+    init.signal?.throwIfAborted();
     try {
-      const signal = timeoutMs > 0
-        ? AbortSignal.timeout(timeoutMs)
-        : init.signal;
+      const timeout = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
+      const signal = timeout && init.signal
+        ? AbortSignal.any([init.signal, timeout])
+        : timeout ?? init.signal;
       const response = await fetchImpl(input, { ...init, signal });
 
       if (isRetryableStatus(response.status) && attempt < retries) {
+        await response.body?.cancel().catch(() => {});
         onRetry?.(attempt, `status ${response.status}`);
-        await delay(retryDelayMs(attempt, baseDelayMs, maxDelayMs));
+        await delay(
+          retryDelayMs(attempt, baseDelayMs, maxDelayMs),
+          init.signal,
+        );
         continue;
       }
 
       return response;
     } catch (error) {
+      init.signal?.throwIfAborted();
       if (attempt < retries) {
         onRetry?.(attempt, reason(error));
-        await delay(retryDelayMs(attempt, baseDelayMs, maxDelayMs));
+        await delay(
+          retryDelayMs(attempt, baseDelayMs, maxDelayMs),
+          init.signal,
+        );
         continue;
       }
       throw error;

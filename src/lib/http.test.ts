@@ -1,8 +1,131 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { fetchWithRetry, isRetryableStatus, retryDelayMs } from "./http.ts";
 
 // Fast, deterministic retry options for tests: no timer, no backoff wait.
 const FAST = { timeoutMs: 0, baseDelayMs: 0 } as const;
+
+Deno.test("fetchWithRetry does not start a canceled request", async () => {
+  const controller = new AbortController();
+  controller.abort(new Error("Canceled by caller"));
+  let calls = 0;
+  await assertRejects(
+    () =>
+      fetchWithRetry("https://x.test", {
+        signal: controller.signal,
+      }, {
+        fetchImpl: () => {
+          calls++;
+          return Promise.resolve(new Response("ok"));
+        },
+      }),
+    Error,
+    "Canceled by caller",
+  );
+  assertEquals(calls, 0);
+});
+
+Deno.test("fetchWithRetry preserves caller cancellation with and without a timeout", async () => {
+  for (const timeoutMs of [0, 30_000]) {
+    const controller = new AbortController();
+    let calls = 0;
+    await assertRejects(
+      () =>
+        fetchWithRetry("https://x.test", {
+          signal: controller.signal,
+        }, {
+          timeoutMs,
+          baseDelayMs: 0,
+          fetchImpl: (_input, init) => {
+            calls++;
+            controller.abort(new Error("Canceled by caller"));
+            assert(init?.signal?.aborted);
+            return Promise.reject(init.signal.reason);
+          },
+        }),
+      Error,
+      "Canceled by caller",
+    );
+    assertEquals(calls, 1);
+  }
+});
+
+Deno.test("fetchWithRetry cancels discarded response bodies before retrying", async () => {
+  let canceled = false;
+  let calls = 0;
+  const response = await fetchWithRetry("https://x.test", {}, {
+    ...FAST,
+    fetchImpl: () => {
+      if (++calls === 1) {
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              cancel() {
+                canceled = true;
+              },
+            }),
+            { status: 503 },
+          ),
+        );
+      }
+      assert(canceled);
+      return Promise.resolve(new Response("ok"));
+    },
+  });
+  assertEquals(await response.text(), "ok");
+});
+
+Deno.test("fetchWithRetry stops when canceled during backoff", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await assertRejects(
+      () =>
+        fetchWithRetry("https://x.test", {
+          signal: controller.signal,
+        }, {
+          timeoutMs: 0,
+          baseDelayMs: 60_000,
+          maxDelayMs: 60_000,
+          onRetry: () => {
+            timer = setTimeout(
+              () => controller.abort(new Error("Canceled during backoff")),
+              0,
+            );
+          },
+          fetchImpl: () => {
+            calls++;
+            return Promise.resolve(new Response(null, { status: 503 }));
+          },
+        }),
+      Error,
+      "Canceled during backoff",
+    );
+    assertEquals(calls, 1);
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+Deno.test("fetchWithRetry retries a timed-out attempt", async () => {
+  let calls = 0;
+  const response = await fetchWithRetry("https://x.test", {}, {
+    timeoutMs: 5,
+    baseDelayMs: 0,
+    fetchImpl: (_input, init) => {
+      if (++calls > 1) return Promise.resolve(new Response("recovered"));
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          "abort",
+          () => reject(init.signal?.reason),
+          { once: true },
+        );
+      });
+    },
+  });
+  assertEquals(calls, 2);
+  assertEquals(await response.text(), "recovered");
+});
 
 Deno.test("isRetryableStatus - retries on 429 and 5xx only", () => {
   assertEquals(isRetryableStatus(429), true);

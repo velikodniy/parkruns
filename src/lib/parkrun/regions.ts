@@ -1,4 +1,5 @@
 import { JsonCache } from "../cache.ts";
+import { fetchWithRetry } from "../http.ts";
 import type { LngLat } from "./types.ts";
 import { z } from "zod";
 
@@ -29,8 +30,12 @@ export async function fetchRegion(
     `${NOMINATIM_URL}?format=json&lat=${latitude}&lon=${longitude}&zoom=5`;
 
   try {
-    const resp = await fetchImpl(url, {
+    const resp = await fetchWithRetry(url, {
       headers: { "User-Agent": USER_AGENT },
+    }, {
+      // The outer loop controls the Nominatim request interval.
+      retries: 0,
+      fetchImpl,
     });
     if (!resp.ok) {
       console.error(
