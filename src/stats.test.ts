@@ -87,13 +87,22 @@ Deno.test("computeRunStats - finds best age grade", () => {
 
 Deno.test("computeRunStats - counts unique events", () => {
   const runs = [
-    createMockRun({ eventName: "Brighton" }),
-    createMockRun({ eventName: "Hove Promenade" }),
-    createMockRun({ eventName: "Brighton" }),
-    createMockRun({ eventName: "Worthing" }),
+    createMockRun({ eventId: 1, eventName: "Brighton" }),
+    createMockRun({ eventId: 2, eventName: "Hove Promenade" }),
+    createMockRun({ eventId: 1, eventName: "Brighton" }),
+    createMockRun({ eventId: 3, eventName: "Worthing" }),
   ];
   const stats = computeRunStats(runs);
   assertEquals(stats.uniqueEvents, 3);
+});
+
+Deno.test("computeRunStats identifies venues across renames and shared names", () => {
+  const runs = [
+    createMockRun({ eventId: 1, eventName: "Original name" }),
+    createMockRun({ eventId: 1, eventName: "New name" }),
+    createMockRun({ eventId: 2, eventName: "New name" }),
+  ];
+  assertEquals(computeRunStats(runs).uniqueEvents, 2);
 });
 
 // === recentMedianTime tests ===

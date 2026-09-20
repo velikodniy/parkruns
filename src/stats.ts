@@ -163,7 +163,7 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
   let bestTopPercent = 100;
   let bestTopPercentRun: { position: number; totalFinishers: number } | null =
     null;
-  const events = new Set<string>();
+  const events = new Set<number>();
 
   for (const run of runs) {
     if (run.finishTimeSeconds < fastestTime) {
@@ -184,7 +184,7 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
       };
     }
 
-    events.add(run.eventName);
+    events.add(run.eventId);
   }
 
   // Self-contained: take the 5 most recent runs by date regardless of the
