@@ -34,7 +34,6 @@ function makeRun(overrides: Partial<Run> = {}): Run {
 function makeEvent(overrides: Partial<EventContext> = {}): EventContext {
   return {
     coordinates: [50.8, -0.1],
-    regionCoordinates: [-0.1, 50.8],
     countryISO: "fr",
     displayName: "Brighton",
     eventUrl: "https://parkrun.org.uk/brighton/",
@@ -90,7 +89,7 @@ Deno.test("enrichRuns - refines a GB country to its region", () => {
   const data: EnrichmentData = {
     weather: new Map(),
     regions: new Map([
-      [getRegionKey(contextual.event.regionCoordinates!), "gb-sct"],
+      [getRegionKey(contextual.event.coordinates!), "gb-sct"],
     ]),
   };
 
@@ -112,7 +111,6 @@ Deno.test("enrichRuns - leaves weather null when coordinates are missing", () =>
     [
       contextualRun({}, {
         coordinates: null,
-        regionCoordinates: null,
       }),
     ],
     emptyData(),

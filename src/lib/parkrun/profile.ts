@@ -10,7 +10,7 @@ import {
   type EventContextResolver,
 } from "./event-context.ts";
 import { enrichRuns } from "./enrich.ts";
-import type { LngLat } from "./types.ts";
+import type { LatLng } from "./types.ts";
 import type { WeatherRun } from "./weather.ts";
 
 export interface BuildProfileDependencies {
@@ -23,7 +23,7 @@ export interface BuildProfileDependencies {
     runs: readonly WeatherRun[],
   ): Promise<ReadonlyMap<string, Weather>>;
   resolveRegions(
-    coordinates: readonly LngLat[],
+    coordinates: readonly LatLng[],
   ): Promise<ReadonlyMap<string, string>>;
   now(): Date;
   log?(message: string): void;
@@ -63,9 +63,7 @@ export async function buildProfile(
   const weather = await dependencies.fetchWeather(weatherRuns);
 
   const ukCoordinates = contextualRuns.flatMap(({ event }) =>
-    event.countryISO === "gb" && event.regionCoordinates
-      ? [event.regionCoordinates]
-      : []
+    event.countryISO === "gb" && event.coordinates ? [event.coordinates] : []
   );
   dependencies.log?.("Resolving regions...");
   const regions = await dependencies.resolveRegions(ukCoordinates);

@@ -21,7 +21,6 @@ const run: Run = {
 Deno.test("contextualizeRuns resolves each run once", () => {
   const event: EventContext = {
     coordinates: [51.4, -0.3],
-    regionCoordinates: [-0.3, 51.4],
     countryISO: "gb",
     displayName: "Test",
     eventUrl: null,

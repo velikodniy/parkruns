@@ -1,5 +1,5 @@
 import type { Run } from "../../types.ts";
-import type { LatLng, LngLat } from "./types.ts";
+import type { LatLng } from "./types.ts";
 
 export type EventContextInput =
   & Pick<
@@ -10,7 +10,6 @@ export type EventContextInput =
 
 export interface EventContext {
   coordinates: LatLng | null;
-  regionCoordinates: LngLat | null;
   countryISO: string | null;
   displayName: string;
   eventUrl: string | null;

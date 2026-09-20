@@ -44,7 +44,6 @@ Deno.test("apiEventToContext correctly constructs EventContext", () => {
 
   assertEquals(context, {
     coordinates: [51.410992, -0.335791],
-    regionCoordinates: [-0.335791, 51.410992],
     countryISO: "gb",
     displayName: "Bushy Park",
     eventUrl: "https://www.parkrun.org.uk/bushy/",
@@ -61,7 +60,6 @@ Deno.test("fallbackEventContext cleanly handles unknown events", () => {
 
   assertEquals(context, {
     coordinates: null,
-    regionCoordinates: null,
     countryISO: null,
     displayName: "Unknown",
     eventUrl: null,

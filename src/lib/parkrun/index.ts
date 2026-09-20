@@ -1,4 +1,4 @@
-export type { LatLng, LngLat } from "./types.ts";
+export type { LatLng } from "./types.ts";
 export type {
   ContextualRun,
   EventContext,

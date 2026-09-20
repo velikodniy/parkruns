@@ -1,9 +1,9 @@
-import { assert, assertEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import type { Athlete, Run, Weather } from "../../types.ts";
 import type { EventContext } from "./event-context.ts";
 import { buildProfile } from "./profile.ts";
 import { getRegionKey } from "./regions.ts";
-import type { LngLat } from "./types.ts";
+import type { LatLng } from "./types.ts";
 import { getWeatherKey, type WeatherRun } from "./weather.ts";
 
 const athlete: Athlete = {
@@ -39,7 +39,6 @@ const runs = [
 
 const knownEvent: EventContext = {
   coordinates: [51.4, -0.3],
-  regionCoordinates: [-0.3, 51.4],
   countryISO: "gb",
   displayName: "Scheduled",
   eventUrl: "https://example.com/scheduled/",
@@ -48,7 +47,6 @@ const knownEvent: EventContext = {
 
 const unknownEvent: EventContext = {
   coordinates: null,
-  regionCoordinates: null,
   countryISO: "fr",
   displayName: "Unknown event",
   eventUrl: null,
@@ -65,7 +63,7 @@ const weather: Weather = {
 Deno.test("buildProfile orchestrates context and enrichment once per run", async () => {
   let contextCalls = 0;
   let weatherRequests: readonly WeatherRun[] = [];
-  let regionRequests: readonly LngLat[] = [];
+  let regionRequests: readonly LatLng[] = [];
   const warnings: string[] = [];
 
   const profile = await buildProfile({
@@ -95,7 +93,7 @@ Deno.test("buildProfile orchestrates context and enrichment once per run", async
       regionRequests = coordinates;
       return Promise.resolve(
         new Map([
-          [getRegionKey(knownEvent.regionCoordinates!), "gb-eng"],
+          [getRegionKey(knownEvent.coordinates!), "gb-eng"],
         ]),
       );
     },
@@ -108,7 +106,7 @@ Deno.test("buildProfile orchestrates context and enrichment once per run", async
     eventDate: runs[0].eventDate,
     coordinates: knownEvent.coordinates!,
   }]);
-  assertEquals(regionRequests, [knownEvent.regionCoordinates!]);
+  assertEquals(regionRequests, [knownEvent.coordinates!]);
   assertEquals(warnings, [
     "Skipping weather for 1 runs with no event coordinates",
   ]);
@@ -125,7 +123,6 @@ Deno.test("buildProfile orchestrates context and enrichment once per run", async
   assertEquals(profile.runs[0].weather, weather);
   assertEquals(profile.runs[1].countryISO, "fr");
   assertEquals(profile.runs[1].weather, null);
-  assert(!Object.hasOwn(profile.runs[0], "regionCoordinates"));
 });
 
 Deno.test("buildProfile skips the home-run lookup when it is absent", async () => {

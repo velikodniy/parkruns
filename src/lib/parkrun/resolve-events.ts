@@ -11,7 +11,6 @@ import {
   type EventsApiOptions,
   lookupEventsById,
 } from "./events-api.ts";
-import type { LatLng, LngLat } from "./types.ts";
 
 export function apiEventToContext(
   apiEvent: ApiEvent,
@@ -22,8 +21,7 @@ export function apiEventToContext(
     : `${apiEvent.url}/`;
 
   return {
-    coordinates: [apiEvent.latitude, apiEvent.longitude] as LatLng,
-    regionCoordinates: [apiEvent.longitude, apiEvent.latitude] as LngLat,
+    coordinates: [apiEvent.latitude, apiEvent.longitude],
     countryISO: numericToISO(apiEvent.countryCode),
     displayName: apiEvent.shortName,
     eventUrl: normalizedUrl,
@@ -34,7 +32,6 @@ export function apiEventToContext(
 export function fallbackEventContext(input: EventContextInput): EventContext {
   return {
     coordinates: null,
-    regionCoordinates: null,
     countryISO: null,
     displayName: input.eventName.replace(/ parkrun$/i, ""),
     eventUrl: null,

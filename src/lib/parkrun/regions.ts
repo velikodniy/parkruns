@@ -1,6 +1,6 @@
 import { JsonCache } from "../cache.ts";
 import { fetchWithRetry } from "../http.ts";
-import type { LngLat } from "./types.ts";
+import type { LatLng } from "./types.ts";
 import { z } from "zod";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse";
@@ -17,15 +17,11 @@ const cache = new JsonCache<string>("regions.json", {
   schema: ResolvedRegionSchema,
 });
 
-function coordsKey(coordinates: LngLat): string {
-  return `${coordinates[0]},${coordinates[1]}`;
-}
-
 export async function fetchRegion(
-  coordinates: LngLat,
+  coordinates: LatLng,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
-  const [longitude, latitude] = coordinates;
+  const [latitude, longitude] = coordinates;
   const url =
     `${NOMINATIM_URL}?format=json&lat=${latitude}&lon=${longitude}&zoom=5`;
 
@@ -64,10 +60,10 @@ export async function fetchRegion(
 }
 
 export function resolveRegions(
-  coordinates: readonly LngLat[],
+  coordinates: readonly LatLng[],
 ): Promise<Map<string, string>> {
   const keyToCoords = new Map(
-    coordinates.map((value) => [coordsKey(value), value]),
+    coordinates.map((value) => [getRegionKey(value), value]),
   );
 
   return cache.resolve([...keyToCoords.keys()], async (missing) => {
@@ -85,6 +81,7 @@ export function resolveRegions(
   });
 }
 
-export function getRegionKey(coordinates: LngLat): string {
-  return coordsKey(coordinates);
+export function getRegionKey([latitude, longitude]: LatLng): string {
+  // Preserve the longitude-first keys in existing region caches.
+  return `${longitude},${latitude}`;
 }

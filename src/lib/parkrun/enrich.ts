@@ -25,12 +25,11 @@ function enrichRun(
     ) ?? null
     : null;
 
-  // For GB events, refine the country code to a region (e.g. "gb-sct"). The
-  // region map is keyed by the event's GeoJSON LngLat, not the run's LatLng.
+  // For GB events, refine the country code to a region (e.g. "gb-sct").
   let countryISO = event.countryISO;
-  if (countryISO === "gb" && event.regionCoordinates) {
+  if (countryISO === "gb" && event.coordinates) {
     countryISO = data.regions.get(
-      getRegionKey(event.regionCoordinates),
+      getRegionKey(event.coordinates),
     ) ?? countryISO;
   }
 
