@@ -1,5 +1,6 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import {
+  getRuns,
   parseAthleteResponse,
   parseAuthenticationResponse,
   parseResultsResponse,
@@ -32,6 +33,106 @@ Deno.test("parseAuthenticationResponse returns a validated token", () => {
       expires_in: 7200,
     }),
     "token-value",
+  );
+});
+
+async function withRunsApi(
+  rows: ReturnType<typeof runResult>[],
+  page: (offset: number) => ReturnType<typeof runResult>[],
+  test: (offsets: number[]) => Promise<void>,
+): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  const offsets: number[] = [];
+  globalThis.fetch = (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/runs")) {
+      return Promise.resolve(Response.json({
+        data: {
+          Runs: rows.map((row) => ({
+            EventNumber: row.EventNumber,
+            abstractId: row.abstractId,
+            NumberRunners: "100",
+          })),
+        },
+      }));
+    }
+    const offset = Number(url.searchParams.get("offset"));
+    offsets.push(offset);
+    return Promise.resolve(Response.json({ data: { Results: page(offset) } }));
+  };
+  try {
+    await test(offsets);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+Deno.test("getRuns reads successive pages without dropping results", async () => {
+  const rows = Array.from(
+    { length: 101 },
+    (_, index) => runResult({ abstractId: String(index + 1) }),
+  );
+  await withRunsApi(
+    rows,
+    (offset) => rows.slice(offset, offset + 100),
+    async (offsets) => {
+      const runs = await getRuns("test-token", 1);
+      assertEquals(offsets, [0, 100]);
+      assertEquals(runs.length, 101);
+      assertEquals(runs.at(-1)?.eventEdition, 101);
+    },
+  );
+});
+
+Deno.test("getRuns stops when a full page is followed by an empty page", async () => {
+  const rows = Array.from(
+    { length: 100 },
+    (_, index) => runResult({ abstractId: String(index + 1) }),
+  );
+  await withRunsApi(
+    rows,
+    (offset) => rows.slice(offset, offset + 100),
+    async (offsets) => {
+      assertEquals((await getRuns("test-token", 1)).length, 100);
+      assertEquals(offsets, [0, 100]);
+    },
+  );
+});
+
+Deno.test("getRuns rejects repeated pages", async () => {
+  const rows = Array.from(
+    { length: 100 },
+    (_, index) => runResult({ abstractId: String(index + 1) }),
+  );
+  await withRunsApi(rows, () => rows, async (offsets) => {
+    await assertRejects(() => getRuns("test-token", 1), Error, "Duplicate run");
+    assertEquals(offsets, [0, 100]);
+  });
+});
+
+Deno.test("getRuns rejects duplicates within a page", async () => {
+  const rows = [runResult(), runResult()];
+  await withRunsApi(rows, () => rows, async () => {
+    await assertRejects(() => getRuns("test-token", 1), Error, "Duplicate run");
+  });
+});
+
+Deno.test("getRuns rejects an incomplete history at the page limit", async () => {
+  const rows = Array.from(
+    { length: 100_000 },
+    (_, index) => runResult({ abstractId: String(index + 1) }),
+  );
+  await withRunsApi(
+    rows,
+    (offset) => rows.slice(offset, offset + 100),
+    async (offsets) => {
+      await assertRejects(
+        () => getRuns("test-token", 1),
+        Error,
+        "exceeded the limit",
+      );
+      assertEquals(offsets.length, 1000);
+    },
   );
 });
 

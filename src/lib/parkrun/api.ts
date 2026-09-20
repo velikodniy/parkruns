@@ -295,6 +295,7 @@ export async function getRuns(
   const runStats = await getRunStats(accessToken, athleteId);
 
   const allRuns: Run[] = [];
+  const seenRuns = new Set<string>();
   let offset = 0;
   const limit = 100;
   // Safety valve: if the API ever ignored `offset` it would page forever. No
@@ -317,10 +318,14 @@ export async function getRuns(
     // the end of pagination and silently truncating the run history.
     const results = parseResultsResponse(await response.json());
 
-    if (results.length === 0) break;
+    if (results.length === 0) return allRuns;
 
     for (const r of results) {
-      const statsKey = `${r.EventNumber}-${r.abstractId}`;
+      const statsKey = `${Number(r.EventNumber)}-${Number(r.abstractId)}`;
+      if (seenRuns.has(statsKey)) {
+        throw new Error(`Duplicate run in results for event ${statsKey}`);
+      }
+      seenRuns.add(statsKey);
       const totalFinishers = requireTotalFinishers(runStats, statsKey);
       allRuns.push({
         eventName: r.EventLongName,
@@ -339,9 +344,9 @@ export async function getRuns(
       });
     }
 
-    if (results.length < limit) break;
+    if (results.length < limit) return allRuns;
     offset += limit;
   }
 
-  return allRuns;
+  throw new Error(`Run results exceeded the limit of ${maxPages} pages`);
 }
