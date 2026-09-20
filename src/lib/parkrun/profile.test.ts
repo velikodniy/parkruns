@@ -8,8 +8,8 @@ import { getWeatherKey, type WeatherRun } from "./weather.ts";
 
 const athlete: Athlete = {
   id: 123,
-  firstName: "aLEX",
-  lastName: "sMITH",
+  firstName: "Élodie",
+  lastName: "McDonald",
   clubName: "Test Club",
   homeRun: "Home parkrun",
 };
@@ -114,7 +114,7 @@ Deno.test("buildProfile orchestrates context and enrichment once per run", async
   assertEquals(profile.eventCountries, ["fr", "gb"]);
   assertEquals(profile.athlete, {
     id: 123,
-    fullName: "Alex Smith",
+    fullName: "Élodie McDonald",
     clubName: "Test Club",
     homeRun: "Home parkrun",
     homeRunShortName: "Home",

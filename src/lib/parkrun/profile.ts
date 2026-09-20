@@ -30,13 +30,6 @@ export interface BuildProfileDependencies {
   warn?(message: string): void;
 }
 
-function capitalize(value: string): string {
-  return value.toLowerCase().replace(
-    /\b\w/g,
-    (character) => character.toUpperCase(),
-  );
-}
-
 export async function buildProfile(
   dependencies: BuildProfileDependencies,
 ): Promise<Profile> {
@@ -77,9 +70,7 @@ export async function buildProfile(
     eventCountries: [...dependencies.eventCountries],
     athlete: {
       id: athlete.id,
-      fullName: `${capitalize(athlete.firstName)} ${
-        capitalize(athlete.lastName)
-      }`,
+      fullName: `${athlete.firstName} ${athlete.lastName}`,
       clubName: athlete.clubName,
       homeRun: athlete.homeRun,
       homeRunShortName: athlete.homeRun
