@@ -1,6 +1,6 @@
 import * as d3 from "d3";
 import type { Run } from "./types.ts";
-import type { ChartColors } from "./context/ThemeContext.tsx";
+import type { ChartColors } from "./hooks/useChartTheme.ts";
 import { eventDateToDate } from "./event-date.ts";
 
 /** A single line of tooltip content */

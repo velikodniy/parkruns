@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as d3 from "d3";
 import type { Run } from "../types.ts";
-import { useChartTheme } from "../context/ThemeContext.tsx";
+import { useChartTheme } from "../hooks/useChartTheme.ts";
 import { createTooltip, hideTooltip, showTooltip } from "../d3-utils.ts";
 import { formatTime } from "../format.ts";
 import { eventDateToDate } from "../event-date.ts";

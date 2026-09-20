@@ -1,14 +1,17 @@
 import { defineConfig } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import fs from "node:fs";
+import { THEME_STORAGE_KEY } from "./src/theme.ts";
 
 const themeInitScript = `
 (function() {
   var scheme = 'dark';
   try {
-    var key = 'parkrun-color-scheme';
-    var stored = localStorage.getItem(key);
-    if (stored) scheme = stored;
+    var stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
+    if (stored === 'light' || stored === 'dark') scheme = stored;
+    if (stored === 'auto') {
+      scheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
   } catch (_e) {
     // ignore
   }
