@@ -83,11 +83,11 @@ Returns `AthleteID`, `FirstName`, `LastName`, `Sex`, and sensitive fields like
 
 ## Field Reference & URLs
 
-| API Field     | Map to         | Description                                       |
-| :------------ | :------------- | :------------------------------------------------ |
-| `EventNumber` | `eventId`      | Unique venue identifier (lookup in `events.json`) |
-| `abstractId`  | `eventEdition` | Edition number (used for result URLs)             |
-| `RunId`       | -              | **Internal ID - DO NOT USE**                      |
+| API Field     | Map to         | Description                                                        |
+| :------------ | :------------- | :----------------------------------------------------------------- |
+| `EventNumber` | `eventId`      | Unique venue identifier (lookup in the parkrun-events GraphQL API) |
+| `abstractId`  | `eventEdition` | Edition number (used for result URLs)                              |
+| `RunId`       | -              | **Internal ID - DO NOT USE**                                       |
 
 ### URL Construction Patterns
 

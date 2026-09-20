@@ -1,12 +1,4 @@
-export type {
-  CountryInfo,
-  EventFeature,
-  EventProperties,
-  EventsData,
-  LatLng,
-  LngLat,
-  PointGeometry,
-} from "./types.ts";
+export type { LatLng, LngLat } from "./types.ts";
 export type {
   ContextualRun,
   EventContext,
