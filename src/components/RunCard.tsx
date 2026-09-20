@@ -1,4 +1,4 @@
-import { Anchor, Box, Group, Paper, Stack, Text } from "@mantine/core";
+import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 import type { Run } from "../types.ts";
 import { formatPace, formatTime } from "../format.ts";
 import { CountryFlag } from "./CountryFlag.tsx";
@@ -6,6 +6,7 @@ import { WeatherBadge } from "./WeatherBadge.tsx";
 import { getMedalHighlightStyle, MedalIcon } from "./MedalIcon.tsx";
 import { formatDelta, getGenderSymbol } from "./run-utils.ts";
 import { formatEventDate, formatEventWeekday } from "../event-date.ts";
+import { EventLink } from "./EventLink.tsx";
 
 interface Props {
   run: Run;
@@ -35,42 +36,20 @@ export function RunCard({ run, medalRank, previousAgeGrade }: Props) {
             </Box>
           )}
           <Text size="sm" fw={500} truncate style={{ minWidth: 0 }}>
-            {run.eventUrl
-              ? (
-                <Anchor
-                  href={run.eventUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  c="inherit"
-                  underline="hover"
-                >
-                  {run.eventName}
-                </Anchor>
-              )
-              : run.eventName}
+            <EventLink url={run.eventUrl}>{run.eventName}</EventLink>
           </Text>
-          {run.resultsUrl
-            ? (
-              <Anchor
-                href={run.resultsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                c="inherit"
-                underline="hover"
-                style={{
-                  flexShrink: 0,
-                  display: "inline-flex",
-                  alignItems: "center",
-                }}
-              >
-                <Text size="xs" c="dimmed" span>#{run.eventEdition}</Text>
-              </Anchor>
-            )
-            : (
-              <Text size="xs" c="dimmed" span style={{ flexShrink: 0 }}>
-                #{run.eventEdition}
-              </Text>
-            )}
+          <Box
+            component="span"
+            style={{
+              flexShrink: 0,
+              display: "inline-flex",
+              alignItems: "center",
+            }}
+          >
+            <EventLink url={run.resultsUrl}>
+              <Text size="xs" c="dimmed" span>#{run.eventEdition}</Text>
+            </EventLink>
+          </Box>
         </Group>
         <Text size="xs" c="dimmed">
           {formatEventWeekday(run.eventDate)} {formatEventDate(run.eventDate)}

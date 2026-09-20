@@ -5,8 +5,6 @@ import type { Run } from "../types.ts";
 /** A run prepared for display in a paginated list. */
 export interface RunsListItem {
   run: Run;
-  /** Index of this run within the full (descending) runs array. */
-  globalIndex: number;
   /** The chronologically previous run (one position older), or null. */
   previousRun: Run | null;
 }
@@ -35,7 +33,6 @@ export function useRunsList(runs: Run[], pageSize = 10): UseRunsListResult {
         const globalIndex = pageStart + index;
         return {
           run,
-          globalIndex,
           previousRun: globalIndex < runs.length - 1
             ? runs[globalIndex + 1]
             : null,
