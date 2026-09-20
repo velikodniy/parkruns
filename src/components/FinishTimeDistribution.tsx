@@ -1,7 +1,8 @@
 import * as d3 from "d3";
+import { useCallback } from "react";
 import type { ChartProps } from "../types.ts";
 import { formatTime } from "../format.ts";
-import { useD3Chart } from "../hooks/useD3Chart.ts";
+import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import { attachTooltipHandlers, renderYAxis } from "../d3-utils.ts";
 import {
   buildMonthlyFinishTimeData,
@@ -15,7 +16,7 @@ export function FinishTimeDistribution({
   width = 600,
   height = 300,
 }: ChartProps) {
-  const svgRef = useD3Chart(
+  const renderChart = useCallback<ChartRenderer>(
     ({ g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
 
@@ -133,7 +134,10 @@ export function FinishTimeDistribution({
         ],
       );
     },
-    [runs, width, height],
+    [runs],
+  );
+  const svgRef = useD3Chart(
+    renderChart,
     width,
     height,
     DISTRIBUTION_MARGIN,

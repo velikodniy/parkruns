@@ -1,9 +1,9 @@
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { SegmentedControl } from "@mantine/core";
 import * as d3 from "d3";
 import type { ChartProps, Run } from "../types.ts";
 import { formatPace, formatTime } from "../format.ts";
-import { useD3Chart } from "../hooks/useD3Chart.ts";
+import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import {
   attachTooltipHandlers,
   createTimeXScale,
@@ -49,7 +49,7 @@ export function FinishTimeChart(
   // so the toggle only swaps how the y-axis and gutter labels are formatted.
   const formatMetric = metric === "pace" ? formatPace : formatTime;
 
-  const svgRef = useD3Chart(
+  const renderChart = useCallback<ChartRenderer>(
     ({ svg, g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
       const { visibleRuns, topFinishes, domain, rollingMedian } =
@@ -216,7 +216,10 @@ export function FinishTimeChart(
         ],
       );
     },
-    [runs, width, height, metric, plotClipId],
+    [runs, formatMetric, plotClipId],
+  );
+  const svgRef = useD3Chart(
+    renderChart,
     width,
     height,
     metric === "pace" ? PACE_MARGIN : TIME_MARGIN,

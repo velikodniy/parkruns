@@ -27,11 +27,10 @@ export interface D3ChartContext {
   colors: ChartColors;
 }
 
-type RenderFn = (ctx: D3ChartContext) => void;
+export type ChartRenderer = (ctx: D3ChartContext) => void;
 
 export function useD3Chart(
-  renderFn: RenderFn,
-  deps: React.DependencyList,
+  render: ChartRenderer,
   width: number,
   height: number,
   margin: ChartMargin = chartMargins,
@@ -39,23 +38,20 @@ export function useD3Chart(
   const svgRef = useRef<SVGSVGElement>(null);
   const { colors } = useChartTheme();
 
-  // Include colors in deps so charts re-render on theme change
-  const allDeps = [...deps, colors];
+  const { top, right, bottom, left } = margin;
 
-  // Deps are managed by the caller (similar to useMemo/useCallback pattern)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps passed by caller
   useEffect(() => {
     if (!svgRef.current) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
+    const innerWidth = width - left - right;
+    const innerHeight = height - top - bottom;
 
     const g = svg
       .append("g")
-      .attr("transform", `translate(${margin.left},${margin.top})`);
+      .attr("transform", `translate(${left},${top})`);
 
     const tooltip = createTooltip(colors);
 
@@ -64,15 +60,15 @@ export function useD3Chart(
       height,
       innerWidth,
       innerHeight,
-      margin,
+      margin: { top, right, bottom, left },
     };
 
-    renderFn({ svg, g, tooltip, dimensions, colors });
+    render({ svg, g, tooltip, dimensions, colors });
 
     return () => {
       tooltip.remove();
     };
-  }, allDeps);
+  }, [render, width, height, top, right, bottom, left, colors]);
 
   return svgRef;
 }

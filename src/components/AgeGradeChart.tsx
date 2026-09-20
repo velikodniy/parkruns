@@ -1,6 +1,7 @@
 import * as d3 from "d3";
+import { useCallback } from "react";
 import type { ChartProps, Run } from "../types.ts";
-import { useD3Chart } from "../hooks/useD3Chart.ts";
+import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import {
   attachTooltipHandlers,
   createTimeXScale,
@@ -15,7 +16,7 @@ import { formatEventDate } from "../event-date.ts";
 import { buildAgeGradeChartData } from "../chart-data.ts";
 
 export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
-  const svgRef = useD3Chart(
+  const renderChart = useCallback<ChartRenderer>(
     ({ g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
       const chartData = buildAgeGradeChartData(runs);
@@ -148,10 +149,9 @@ export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
         ],
       );
     },
-    [runs, width, height],
-    width,
-    height,
+    [runs],
   );
+  const svgRef = useD3Chart(renderChart, width, height);
 
   return (
     <svg
