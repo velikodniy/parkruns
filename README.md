@@ -91,16 +91,22 @@ even if `dist/` already exists.
    Set `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1`, `CLOUDFLARE_ACCOUNT_ID`
    and `BUILD_CACHE_NAMESPACE_ID` in the production environment. Add the four
    `PARKRUN_*` credentials and `BUILD_CACHE_API_TOKEN` as encrypted production
-   secrets. Give the cache token **Workers KV Storage Edit** on the target
-   account. Keep previews free of credentials. This site has no Pages Functions.
+   secrets. Create the cache token in
+   [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens) with
+   **Account → Workers KV Storage → Edit** on the target account. Store it in
+   **Pages → parkruns → Settings → Variables and Secrets → Production**. Keep
+   previews free of credentials. This site has no Pages Functions.
 4. Run `deno task publish` to upload to the production branch directly from the
    laptop. Check the dashboard, `/data.json`, `/robots.txt`, `/sitemap.xml` and
    an unknown path at <https://parkruns.pages.dev/>. Confirm the latest run and
    the visible update time match the data. Enable automatic production builds
    once the build secrets and repository are ready. If a push produces no Pages
-   deployment, check that the Cloudflare Workers & Pages GitHub App has access
-   to this repository. If a build starts but reports a missing variable, correct
-   the production setting and retry that deployment.
+   deployment, open
+   [Installed GitHub Apps](https://github.com/settings/installations) and check
+   **Cloudflare Workers & Pages → Configure → Repository access**. After adding
+   the repository, verify the next push to `main` in Pages deployments. If a
+   build starts but reports a missing variable, correct the production setting
+   and retry that deployment.
 5. In the Pages project's **Settings → Build**, add a deploy hook for `main`.
    Deploy the separate cron Worker and set its only secret at the prompt:
 
