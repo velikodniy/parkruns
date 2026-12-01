@@ -77,6 +77,12 @@ To prepare `dist/` without uploading, run `npm run dist`. Do not use `npm publis
    `dist` as the output directory. Remove the old `NODE_VERSION=24` override so
    Pages uses `.node-version`. Do not change DNS, secrets, or KV, and do not
    redeploy the scheduler.
+
+   If the Pages installer does not yet recognize Node.js 26.14.0, set
+   `NODE_BUILD_DEFINITIONS=/opt/buildhome/repo/.cloudflare/node-build` in the
+   production environment. The checked-in definition uses the official Node
+   release archive and checksum.
+
 3. Avoid running either build command against the wrong revision. If the push
    and settings update race, retry the new revision after both are in place.
 4. In Pages deployments, check the first build log for Node.js 26.14.0, one
@@ -139,6 +145,9 @@ roll back or reseed KV.
    **Account → Workers KV Storage → Edit** on the target account. Store it in
    **Pages → parkruns → Settings → Variables and Secrets → Production**. Keep
    previews free of credentials. This site has no Pages Functions.
+
+   Apply the `NODE_BUILD_DEFINITIONS` setting above if the Pages installer
+   does not recognize the pinned version.
 
 4. Run `npm run publish:dist` to upload to the production branch directly from the
    laptop. Check the dashboard, `/data.json`, `/robots.txt`, `/sitemap.xml` and
