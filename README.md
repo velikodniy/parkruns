@@ -97,7 +97,10 @@ even if `dist/` already exists.
    laptop. Check the dashboard, `/data.json`, `/robots.txt`, `/sitemap.xml` and
    an unknown path at <https://parkruns.pages.dev/>. Confirm the latest run and
    the visible update time match the data. Enable automatic production builds
-   once the build secrets and repository are ready.
+   once the build secrets and repository are ready. If a push produces no Pages
+   deployment, check that the Cloudflare Workers & Pages GitHub App has access
+   to this repository. If a build starts but reports a missing variable, correct
+   the production setting and retry that deployment.
 5. In the Pages project's **Settings → Build**, add a deploy hook for `main`.
    Deploy the separate cron Worker and set its only secret at the prompt:
 
