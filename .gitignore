@@ -7,6 +7,8 @@ public/data.json
 
 # Cache
 .cache/
+.wrangler/
 
 # Local credentials
 .env
+.dev.vars

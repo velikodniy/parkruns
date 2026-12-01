@@ -3,9 +3,14 @@
     "dev": "deno run -A npm:@rsbuild/core/rsbuild dev",
     "build": "deno run -A npm:@rsbuild/core/rsbuild build",
     "download": "deno run -A scripts/download-data.ts",
+    "site": "deno task download && deno task build",
+    "deploy:assets": "npx --yes wrangler@4.169.1 pages deploy dist --project-name parkruns --branch main",
+    "deploy:scheduler": "npx --yes wrangler@4.169.1 deploy --config worker/wrangler.jsonc",
+    "publish": "deno task site && deno task deploy:assets",
+    "build:cloudflare": "deno run -A scripts/cloudflare-build.ts",
     "format:check": "deno fmt --check",
     "lint": "deno lint",
-    "typecheck": "deno check src/index.tsx scripts/download-data.ts",
+    "typecheck": "deno check src/index.tsx scripts/download-data.ts scripts/cloudflare-build.ts worker/index.ts",
     "test": "deno test -A",
     "verify": "deno task format:check && deno task lint && deno task typecheck && deno task test"
   },
@@ -34,12 +39,5 @@
     "jsxImportSource": "react",
     "lib": ["dom", "dom.iterable", "esnext", "deno.ns"]
   },
-  "nodeModulesDir": "auto",
-  "deploy": {
-    "org": "vlcdn",
-    "app": "parkruns",
-    "exclude": [
-      "!dist"
-    ]
-  }
+  "nodeModulesDir": "auto"
 }
