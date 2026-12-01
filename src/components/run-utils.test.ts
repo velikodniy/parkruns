@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import { formatDelta, getGenderSymbol, runKey } from "./run-utils.ts";
 import type { Run } from "../types.ts";
 
@@ -23,44 +24,47 @@ function createMockRun(overrides: Partial<Run> = {}): Run {
 
 // === formatDelta ===
 
-Deno.test("formatDelta - returns null when there is no previous run", () => {
-  assertEquals(formatDelta(65.0, null), null);
+test("formatDelta - returns null when there is no previous run", () => {
+  deepStrictEqual(formatDelta(65.0, null), null);
 });
 
-Deno.test("formatDelta - improvement is a green up-arrow with a + sign", () => {
-  assertEquals(formatDelta(67.3, 65.0), { text: "↑ +2.3%", color: "green" });
+test("formatDelta - improvement is a green up-arrow with a + sign", () => {
+  deepStrictEqual(formatDelta(67.3, 65.0), { text: "↑ +2.3%", color: "green" });
 });
 
-Deno.test("formatDelta - decline is a red down-arrow carrying the minus sign", () => {
-  assertEquals(formatDelta(63.0, 65.5), { text: "↓ -2.5%", color: "red" });
+test("formatDelta - decline is a red down-arrow carrying the minus sign", () => {
+  deepStrictEqual(formatDelta(63.0, 65.5), { text: "↓ -2.5%", color: "red" });
 });
 
-Deno.test("formatDelta - no change is a neutral dimmed arrow, not a red drop", () => {
-  assertEquals(formatDelta(65.0, 65.0), { text: "→ 0.0%", color: "dimmed" });
+test("formatDelta - no change is a neutral dimmed arrow, not a red drop", () => {
+  deepStrictEqual(formatDelta(65.0, 65.0), { text: "→ 0.0%", color: "dimmed" });
 });
 
-Deno.test("formatDelta - a sub-0.05 change reads as flat (arrow matches digits)", () => {
+test("formatDelta - a sub-0.05 change reads as flat (arrow matches digits)", () => {
   // Raw delta is +0.04 but rounds to 0.0%, so it must render as flat, not green.
-  assertEquals(formatDelta(65.04, 65.0), { text: "→ 0.0%", color: "dimmed" });
+  deepStrictEqual(formatDelta(65.04, 65.0), {
+    text: "→ 0.0%",
+    color: "dimmed",
+  });
 });
 
 // === getGenderSymbol ===
 
-Deno.test("getGenderSymbol - veteran and senior categories use the 2nd char", () => {
-  assertEquals(getGenderSymbol("VM35-39"), "♂");
-  assertEquals(getGenderSymbol("VW35-39"), "♀");
-  assertEquals(getGenderSymbol("SM30-34"), "♂");
-  assertEquals(getGenderSymbol("SW30-34"), "♀");
+test("getGenderSymbol - veteran and senior categories use the 2nd char", () => {
+  deepStrictEqual(getGenderSymbol("VM35-39"), "♂");
+  deepStrictEqual(getGenderSymbol("VW35-39"), "♀");
+  deepStrictEqual(getGenderSymbol("SM30-34"), "♂");
+  deepStrictEqual(getGenderSymbol("SW30-34"), "♀");
 });
 
-Deno.test("getGenderSymbol - junior categories fall back to the JM check", () => {
-  assertEquals(getGenderSymbol("JM11-14"), "♂");
-  assertEquals(getGenderSymbol("JW11-14"), "♀");
+test("getGenderSymbol - junior categories fall back to the JM check", () => {
+  deepStrictEqual(getGenderSymbol("JM11-14"), "♂");
+  deepStrictEqual(getGenderSymbol("JW11-14"), "♀");
 });
 
 // === runKey ===
 
-Deno.test("runKey - combines event date and id so re-runs of an event differ", () => {
+test("runKey - combines event date and id so re-runs of an event differ", () => {
   const run = createMockRun({ eventDate: "2024-03-10T09:00:00Z", eventId: 42 });
-  assertEquals(runKey(run), "2024-03-10T09:00:00Z-42");
+  deepStrictEqual(runKey(run), "2024-03-10T09:00:00Z-42");
 });

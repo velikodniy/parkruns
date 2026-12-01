@@ -1,3 +1,6 @@
+import { spawn } from "node:child_process";
+import { readFile, realpath } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { writeTextFileAtomic } from "../src/lib/fs.ts";
 
 const CACHE_FILES = ["regions.json", "weather.json"] as const;
@@ -18,14 +21,16 @@ class BuildError extends Error {}
 async function runTask(
   task: "download" | "build",
   directory: string,
-): Promise<Deno.CommandStatus> {
+): Promise<number> {
   try {
-    return await new Deno.Command(Deno.execPath(), {
-      args: ["task", task],
+    const { promise, resolve, reject } = Promise.withResolvers<number>();
+    const child = spawn("npm", ["run", task], {
       cwd: directory,
-      stdout: "inherit",
-      stderr: "inherit",
-    }).spawn().status;
+      stdio: "inherit",
+    });
+    child.once("error", reject);
+    child.once("close", (code) => resolve(code ?? 1));
+    return await promise;
   } catch {
     throw new BuildError(`Could not run the ${task} task.`);
   }
@@ -40,8 +45,7 @@ export async function buildCloudflare({
 }: BuildOptions): Promise<number> {
   const account = encodeURIComponent(accountId);
   const namespace = encodeURIComponent(namespaceId);
-  const baseUrl =
-    `https://api.cloudflare.com/client/v4/accounts/${account}/storage/kv/namespaces/${namespace}/values`;
+  const baseUrl = `https://api.cloudflare.com/client/v4/accounts/${account}/storage/kv/namespaces/${namespace}/values`;
 
   async function request(file: CacheFile, text?: string): Promise<Response> {
     const saving = text !== undefined;
@@ -76,7 +80,9 @@ export async function buildCloudflare({
       const text = await response.text();
       const value: unknown = JSON.parse(text);
       if (
-        typeof value === "object" && value !== null && !Array.isArray(value)
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value)
       ) {
         return text;
       }
@@ -107,7 +113,7 @@ export async function buildCloudflare({
     Array.from(seeds, async ([file, original]) => {
       let text: string;
       try {
-        text = await Deno.readTextFile(`${directory}/.cache/${file}`);
+        text = await readFile(`${directory}/.cache/${file}`, "utf8");
       } catch {
         throw new BuildError(`Could not read the updated cache file ${file}.`);
       }
@@ -116,7 +122,8 @@ export async function buildCloudflare({
       const response = await request(file, text);
       const result: unknown = await response.json().catch(() => null);
       if (
-        typeof result !== "object" || result === null ||
+        typeof result !== "object" ||
+        result === null ||
         !("success" in result) ||
         result.success !== true
       ) {
@@ -127,32 +134,30 @@ export async function buildCloudflare({
   for (const save of saves) {
     if (save.status === "rejected") throw save.reason;
   }
-  if (!download.success) {
-    throw new BuildError(`Download task failed (exit ${download.code}).`);
+  if (download !== 0) {
+    throw new BuildError(`Download task failed (exit ${download}).`);
   }
-  return (await runTask("build", directory)).code;
+  return runTask("build", directory);
 }
 
 function requireEnv(name: string): string {
-  const value = Deno.env.get(name);
+  const value = process.env[name];
   if (!value) throw new BuildError(`${name} is required.`);
   return value;
 }
 
 if (import.meta.main) {
   try {
-    Deno.exit(
-      await buildCloudflare({
-        directory: await Deno.realPath(new URL("../", import.meta.url)),
-        accountId: requireEnv("CLOUDFLARE_ACCOUNT_ID"),
-        namespaceId: requireEnv("BUILD_CACHE_NAMESPACE_ID"),
-        apiToken: requireEnv("BUILD_CACHE_API_TOKEN"),
-      }),
-    );
+    process.exitCode = await buildCloudflare({
+      directory: await realpath(fileURLToPath(new URL("../", import.meta.url))),
+      accountId: requireEnv("CLOUDFLARE_ACCOUNT_ID"),
+      namespaceId: requireEnv("BUILD_CACHE_NAMESPACE_ID"),
+      apiToken: requireEnv("BUILD_CACHE_API_TOKEN"),
+    });
   } catch (error) {
     console.error(
       error instanceof BuildError ? error.message : "Cloudflare build failed.",
     );
-    Deno.exit(1);
+    process.exitCode = 1;
   }
 }

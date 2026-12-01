@@ -47,7 +47,9 @@ export function RunCard({ run, medalRank, previousAgeGrade }: Props) {
             }}
           >
             <EventLink url={run.resultsUrl}>
-              <Text size="xs" c="dimmed" span>#{run.eventEdition}</Text>
+              <Text size="xs" c="dimmed" span>
+                #{run.eventEdition}
+              </Text>
             </EventLink>
           </Box>
         </Group>
@@ -92,7 +94,9 @@ export function RunCard({ run, medalRank, previousAgeGrade }: Props) {
             fw={600}
             style={{ fontVariantNumeric: "tabular-nums" }}
           >
-            <Text span c="dimmed" fw={400} size="sm">AG:</Text>
+            <Text span c="dimmed" fw={400} size="sm">
+              AG:
+            </Text>
             {run.ageGrade.toFixed(1)}%
           </Text>
           {delta && (

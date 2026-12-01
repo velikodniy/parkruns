@@ -1,17 +1,18 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import { getUnvisitedEventCountryISOs, isGbRegion } from "./countries.ts";
 
-Deno.test("isGbRegion identifies GB regions and Crown dependencies", () => {
-  assertEquals(isGbRegion("gb-eng"), true);
-  assertEquals(isGbRegion("gb-sct"), true);
-  assertEquals(isGbRegion("je"), true);
-  assertEquals(isGbRegion("im"), true);
-  assertEquals(isGbRegion("au"), false);
-  assertEquals(isGbRegion("unknown"), false);
+test("isGbRegion identifies GB regions and Crown dependencies", () => {
+  deepStrictEqual(isGbRegion("gb-eng"), true);
+  deepStrictEqual(isGbRegion("gb-sct"), true);
+  deepStrictEqual(isGbRegion("je"), true);
+  deepStrictEqual(isGbRegion("im"), true);
+  deepStrictEqual(isGbRegion("au"), false);
+  deepStrictEqual(isGbRegion("unknown"), false);
 });
 
-Deno.test("getUnvisitedEventCountryISOs returns countries without a visit", () => {
-  assertEquals(
+test("getUnvisitedEventCountryISOs returns countries without a visit", () => {
+  deepStrictEqual(
     getUnvisitedEventCountryISOs(
       ["au", "gb", "us"],
       ["gb-eng", "gb-sct", "us"],
@@ -20,22 +21,16 @@ Deno.test("getUnvisitedEventCountryISOs returns countries without a visit", () =
   );
 });
 
-Deno.test("getUnvisitedEventCountryISOs does not map unknown countries to gb", () => {
-  assertEquals(
-    getUnvisitedEventCountryISOs(
-      ["au", "gb", "us"],
-      ["unknown-country", "us"],
-    ),
+test("getUnvisitedEventCountryISOs does not map unknown countries to gb", () => {
+  deepStrictEqual(
+    getUnvisitedEventCountryISOs(["au", "gb", "us"], ["unknown-country", "us"]),
     ["au", "gb"],
   );
 });
 
-Deno.test("getUnvisitedEventCountryISOs handles Crown dependencies", () => {
-  assertEquals(
-    getUnvisitedEventCountryISOs(
-      ["au", "gb", "us"],
-      ["je", "us"],
-    ),
+test("getUnvisitedEventCountryISOs handles Crown dependencies", () => {
+  deepStrictEqual(
+    getUnvisitedEventCountryISOs(["au", "gb", "us"], ["je", "us"]),
     ["au"],
   );
 });

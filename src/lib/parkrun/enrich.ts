@@ -9,28 +9,20 @@ export interface EnrichmentData {
   regions: ReadonlyMap<string, string>;
 }
 
-function enrichRun(
-  contextualRun: ContextualRun,
-  data: EnrichmentData,
-): Run {
+function enrichRun(contextualRun: ContextualRun, data: EnrichmentData): Run {
   const { run, event } = contextualRun;
 
   // Weather is keyed by the run's LatLng (Open-Meteo order).
   const weather = event.coordinates
-    ? data.weather.get(
-      getWeatherKey(
-        event.coordinates,
-        run.eventDate,
-      ),
-    ) ?? null
+    ? (data.weather.get(getWeatherKey(event.coordinates, run.eventDate)) ??
+      null)
     : null;
 
   // For GB events, refine the country code to a region (e.g. "gb-sct").
   let countryISO = event.countryISO;
   if (countryISO === "gb" && event.coordinates) {
-    countryISO = data.regions.get(
-      getRegionKey(event.coordinates),
-    ) ?? countryISO;
+    countryISO =
+      data.regions.get(getRegionKey(event.coordinates)) ?? countryISO;
   }
 
   return {

@@ -5,9 +5,12 @@ interface CountryFlagProps {
   dimmed?: boolean;
 }
 
-export function CountryFlag(
-  { countryCode, size = 16, title, dimmed = false }: CountryFlagProps,
-) {
+export function CountryFlag({
+  countryCode,
+  size = 16,
+  title,
+  dimmed = false,
+}: CountryFlagProps) {
   return (
     <img
       src={`https://flagcdn.com/${countryCode.toLowerCase()}.svg`}

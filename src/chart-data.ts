@@ -15,10 +15,7 @@ export interface AgeGradeChartData {
 }
 
 export function getAgeGradeDomain(runs: Run[]): [number, number] {
-  const minimum = Math.min(
-    40,
-    d3.min(runs, (run: Run) => run.ageGrade) ?? 40,
-  );
+  const minimum = Math.min(40, d3.min(runs, (run: Run) => run.ageGrade) ?? 40);
   const maximum = d3.max(runs, (run: Run) => run.ageGrade) ?? 100;
   return [minimum - 5, maximum > 100 ? maximum + 5 : 100];
 }
@@ -42,18 +39,13 @@ export function getFinishTimeDomain(
   visibleRuns: Run[],
   topFinishes: TopFinish[],
 ): [number, number] {
-  const minTime = d3.min(
-    visibleRuns,
-    (run: Run) => run.finishTimeSeconds,
-  ) ?? 0;
-  const maxTime = d3.max(
-    visibleRuns,
-    (run: Run) => run.finishTimeSeconds,
-  ) ?? MAX_TIME_SECONDS;
-  const medalMin = d3.min(
-    topFinishes,
-    (finish: TopFinish) => finish.finishTimeSeconds,
-  ) ?? minTime;
+  const minTime = d3.min(visibleRuns, (run: Run) => run.finishTimeSeconds) ?? 0;
+  const maxTime =
+    d3.max(visibleRuns, (run: Run) => run.finishTimeSeconds) ??
+    MAX_TIME_SECONDS;
+  const medalMin =
+    d3.min(topFinishes, (finish: TopFinish) => finish.finishTimeSeconds) ??
+    minTime;
 
   return [
     Math.min(minTime, medalMin) - AXIS_GAP_SECONDS,
@@ -65,15 +57,18 @@ export function buildFinishTimeChartData(runs: Run[]): FinishTimeChartData {
   const visibleRuns = sortRunsByDateAsc(runs).slice(-FINISH_TIME_RUN_LIMIT);
   const topFinishes = getTopFinishes(runs, MEDAL_COUNT);
   const windowSize = Math.min(7, Math.floor(visibleRuns.length / 3));
-  const rollingMedian = windowSize > 1
-    ? visibleRuns.map((_: Run, index: number) => {
-      const start = Math.max(0, index - windowSize + 1);
-      return d3.median(
-        visibleRuns.slice(start, index + 1),
-        (run: Run) => run.finishTimeSeconds,
-      ) ?? 0;
-    })
-    : null;
+  const rollingMedian =
+    windowSize > 1
+      ? visibleRuns.map((_: Run, index: number) => {
+          const start = Math.max(0, index - windowSize + 1);
+          return (
+            d3.median(
+              visibleRuns.slice(start, index + 1),
+              (run: Run) => run.finishTimeSeconds,
+            ) ?? 0
+          );
+        })
+      : null;
 
   return {
     visibleRuns,

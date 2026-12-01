@@ -14,10 +14,12 @@ const cache = new JsonCache<Weather>("weather.json", {
   schema: WeatherSchema,
 });
 
-const LocalHourlyTimestampSchema = z.string().regex(
-  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/,
-  "Expected a local hourly timestamp",
-);
+const LocalHourlyTimestampSchema = z
+  .string()
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/,
+    "Expected a local hourly timestamp",
+  );
 const NullableObservationSchema = z.number().finite().nullable();
 const OBSERVATION_FIELDS = [
   "temperature_2m",
@@ -26,28 +28,29 @@ const OBSERVATION_FIELDS = [
   "wind_direction_10m",
 ] as const;
 
-export const OpenMeteoResponseSchema = z.object({
-  hourly: z.object({
-    time: z.array(LocalHourlyTimestampSchema),
-    temperature_2m: z.array(NullableObservationSchema),
-    weather_code: z.array(NullableObservationSchema),
-    wind_speed_10m: z.array(NullableObservationSchema),
-    wind_direction_10m: z.array(NullableObservationSchema),
-  }),
-}).superRefine((data, ctx) => {
-  const expectedLength = data.hourly.time.length;
-  for (const field of OBSERVATION_FIELDS) {
-    const actualLength = data.hourly[field].length;
-    if (actualLength !== expectedLength) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["hourly", field],
-        message:
-          `Expected ${expectedLength} observations, received ${actualLength}`,
-      });
+export const OpenMeteoResponseSchema = z
+  .object({
+    hourly: z.object({
+      time: z.array(LocalHourlyTimestampSchema),
+      temperature_2m: z.array(NullableObservationSchema),
+      weather_code: z.array(NullableObservationSchema),
+      wind_speed_10m: z.array(NullableObservationSchema),
+      wind_direction_10m: z.array(NullableObservationSchema),
+    }),
+  })
+  .superRefine((data, ctx) => {
+    const expectedLength = data.hourly.time.length;
+    for (const field of OBSERVATION_FIELDS) {
+      const actualLength = data.hourly[field].length;
+      if (actualLength !== expectedLength) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["hourly", field],
+          message: `Expected ${expectedLength} observations, received ${actualLength}`,
+        });
+      }
     }
-  }
-});
+  });
 
 export type OpenMeteoResponse = z.infer<typeof OpenMeteoResponseSchema>;
 
@@ -175,9 +178,7 @@ export function clusterDates(
   return clusters;
 }
 
-function groupKeysByLocation(
-  keys: string[],
-): Map<string, LocationGroup> {
+function groupKeysByLocation(keys: string[]): Map<string, LocationGroup> {
   const groups = new Map<string, LocationGroup>();
 
   for (const key of keys) {
@@ -230,27 +231,19 @@ export function fetchWeatherForRuns(
         for (const date of cluster) {
           const weather = weatherByDate?.get(date);
           if (weather) {
-            results.set(
-              getWeatherKey([latitude, longitude], date),
-              weather,
-            );
+            results.set(getWeatherKey([latitude, longitude], date), weather);
           }
         }
       }
 
-      console.log(
-        `  Weather progress: ${i + 1}/${locations.length} locations`,
-      );
+      console.log(`  Weather progress: ${i + 1}/${locations.length} locations`);
     }
 
     return results;
   });
 }
 
-export function getWeatherKey(
-  coordinates: LatLng,
-  eventDate: string,
-): string {
+export function getWeatherKey(coordinates: LatLng, eventDate: string): string {
   const [latitude, longitude] = coordinates;
   const date = eventDate.split("T")[0];
   return `${locationKey(latitude, longitude)},${date},${WEATHER_SAMPLE_HOUR}`;

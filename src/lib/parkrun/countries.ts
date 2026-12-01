@@ -99,7 +99,7 @@ export function getUnvisitedEventCountryISOs(
 
 export function getAllEventCountryISOs(): string[] {
   return [...new Set(Object.values(NUMERIC_TO_ISO))].sort((a, b) =>
-    (getCountryName(a) ?? a).localeCompare(getCountryName(b) ?? b)
+    (getCountryName(a) ?? a).localeCompare(getCountryName(b) ?? b),
   );
 }
 

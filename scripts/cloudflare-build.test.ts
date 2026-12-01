@@ -1,19 +1,38 @@
 import {
-  assertEquals,
-  assertFalse,
-  assertRejects,
-  assertStringIncludes,
-} from "@std/assert";
+  deepStrictEqual,
+  match,
+  ok,
+  rejects,
+  strictEqual,
+} from "node:assert/strict";
+import { execFile } from "node:child_process";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type { LatLng } from "../src/lib/parkrun/types.ts";
 import { buildCloudflare } from "./cloudflare-build.ts";
 
+const runFile = promisify(execFile);
 const REPO = new URL("../", import.meta.url);
 const KV_OPTIONS = {
   accountId: "test-account",
   namespaceId: "test-namespace",
   apiToken: "test-token",
 };
-const KV_BASE = "https://api.cloudflare.com/client/v4/accounts/test-account" +
+const KV_BASE =
+  "https://api.cloudflare.com/client/v4/accounts/test-account" +
   "/storage/kv/namespaces/test-namespace/values/";
 const LONDON: LatLng = [51.5, -0.1];
 const EDINBURGH: LatLng = [55.95, -3.2];
@@ -33,11 +52,11 @@ function recordKv(
   const fetchImpl: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const key = new URL(request.url).pathname.split("/").at(-1)!;
-    assertEquals(request.url, KV_BASE + key);
-    assertEquals(request.headers.get("Authorization"), "Bearer test-token");
-    assertEquals(request.redirect, "error");
+    strictEqual(request.url, KV_BASE + key);
+    strictEqual(request.headers.get("Authorization"), "Bearer test-token");
+    strictEqual(request.redirect, "error");
     if (request.method === "PUT") {
-      assertEquals(
+      strictEqual(
         request.headers.get("Content-Type"),
         "application/octet-stream",
       );
@@ -48,7 +67,7 @@ function recordKv(
       values.set(key, body);
       return Response.json({ success: true });
     }
-    assertEquals(request.method, "GET");
+    strictEqual(request.method, "GET");
     return override?.(request, key) ?? new Response(values.get(key));
   };
   return {
@@ -60,58 +79,68 @@ function recordKv(
 }
 
 async function withTempDir(fn: (directory: string) => Promise<void>) {
-  const directory = await Deno.makeTempDir();
+  const directory = await mkdtemp(join(tmpdir(), "parkruns-cloudflare-"));
   try {
     await fn(directory);
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 
-function evalTask(source: string): string {
-  return `deno eval '${source}'`;
-}
-
-const MARK_DOWNLOAD = evalTask('await Deno.writeTextFile("downloaded", "");');
-const MARK_BUILD = evalTask('await Deno.writeTextFile("built", "");');
+const MARK_DOWNLOAD = 'await fs.writeFile("downloaded", "");';
+const MARK_BUILD = 'await fs.writeFile("built", "");';
 
 async function tasks(
   directory: string,
   download: string,
   build = MARK_BUILD,
 ): Promise<void> {
-  await Deno.mkdir(directory, { recursive: true });
-  await Deno.writeTextFile(
-    `${directory}/deno.json`,
-    JSON.stringify({ tasks: { download, build } }),
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    `${directory}/package.json`,
+    JSON.stringify({
+      private: true,
+      scripts: {
+        download: "exec node download.mjs",
+        build: "exec node build.mjs",
+      },
+    }),
   );
+  const fsImport = 'import * as fs from "node:fs/promises";\n';
+  await writeFile(`${directory}/download.mjs`, fsImport + download);
+  await writeFile(`${directory}/build.mjs`, fsImport + build);
 }
 
 async function assertAbsent(path: string): Promise<void> {
-  await assertRejects(() => Deno.stat(path), Deno.errors.NotFound);
+  await rejects(() => stat(path), { code: "ENOENT" });
 }
 
-const BUILD_REGION_SITE = evalTask(
-  'await Deno.mkdir("dist"); await Deno.copyFile("regions-result.json", "dist/data.json");',
-);
+async function assertBuildFailure(
+  run: () => Promise<number>,
+  diagnostic: string,
+): Promise<void> {
+  await rejects(run, (error) => {
+    ok(error instanceof Error);
+    ok(error.message.includes(diagnostic));
+    ok(!error.message.includes(KV_OPTIONS.apiToken));
+    return true;
+  });
+}
+
+const BUILD_REGION_SITE =
+  'await fs.mkdir("dist"); await fs.copyFile("regions-result.json", "dist/data.json");';
 
 async function regionTasks(
   directory: string,
   coordinates: readonly LatLng[],
   { status = 200, build = BUILD_REGION_SITE } = {},
 ): Promise<void> {
-  const config = await Deno.realPath(new URL("deno.json", REPO));
-  await tasks(
-    directory,
-    `deno run -A --config ${JSON.stringify(config)} record-regions.ts`,
-    build,
-  );
   const enrichUrl = new URL("src/lib/parkrun/enrich.ts", REPO).href;
   const regionsUrl = new URL("src/lib/parkrun/regions.ts", REPO).href;
   // A child process keeps the real cache's relative paths and the recorded
   // upstream fetch isolated from other tests and from the laptop cache.
-  await Deno.writeTextFile(
-    `${directory}/record-regions.ts`,
+  await tasks(
+    directory,
     `
 import { enrichRuns } from ${JSON.stringify(enrichUrl)};
 import { resolveRegions } from ${JSON.stringify(regionsUrl)};
@@ -155,11 +184,12 @@ const runs = enrichRuns(coordinates.map((point) => ({
     resultsUrl: null,
   },
 })), { regions, weather: new Map() });
-await Deno.writeTextFile("regions-result.json", JSON.stringify({
+await fs.writeFile("regions-result.json", JSON.stringify({
   requests,
   countries: runs.map((run) => run.countryISO),
 }));
 `,
+    build,
   );
 }
 
@@ -168,126 +198,113 @@ async function assertRegionResult(
   countries: string[],
   requests: LatLng[],
 ): Promise<void> {
-  assertEquals(
-    JSON.parse(await Deno.readTextFile(path)),
-    {
-      countries,
-      requests: requests.map((point) => [REGION_URL, ...point]),
-    },
-  );
+  deepStrictEqual(JSON.parse(await readFile(path, "utf8")), {
+    countries,
+    requests: requests.map((point) => [REGION_URL, ...point]),
+  });
 }
 
 async function runDownload(directory: string): Promise<void> {
-  const result = await new Deno.Command(Deno.execPath(), {
-    args: ["task", "download"],
-    cwd: directory,
-  }).output();
-  assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
+  await runFile("npm", ["run", "download"], { cwd: directory });
 }
 
-Deno.test("hosted and laptop publishers resolve and persist regions independently", async () => {
+test("hosted and laptop publishers resolve and persist regions independently", async () => {
   await withTempDir(async (directory) => {
     const laptop = `${directory}/laptop`;
     const hosted = `${directory}/hosted`;
     const retry = `${directory}/retry`;
     const coordinates = [LONDON, EDINBURGH];
     await regionTasks(laptop, coordinates);
-    await Deno.mkdir(`${laptop}/.cache`);
-    await Deno.writeTextFile(`${laptop}/.cache/regions.json`, REGIONS_SEED);
-    await Deno.writeTextFile(`${laptop}/.cache/weather.json`, WEATHER_SEED);
+    await mkdir(`${laptop}/.cache`);
+    await writeFile(`${laptop}/.cache/regions.json`, REGIONS_SEED);
+    await writeFile(`${laptop}/.cache/weather.json`, WEATHER_SEED);
     await regionTasks(hosted, coordinates, {
-      build: evalTask("Deno.exit(41)"),
+      build: "process.exitCode = 41;",
     });
     const kv = recordKv();
 
-    assertEquals(await kv.run(hosted), 41);
-    await assertRegionResult(`${hosted}/regions-result.json`, [
-      "gb-eng",
-      "gb-sct",
-    ], [
-      EDINBURGH,
-    ]);
+    strictEqual(await kv.run(hosted), 41);
+    await assertRegionResult(
+      `${hosted}/regions-result.json`,
+      ["gb-eng", "gb-sct"],
+      [EDINBURGH],
+    );
     await assertAbsent(`${hosted}/dist/data.json`);
     const persisted = { "-0.1,51.5": "gb-eng", "-3.2,55.95": "gb-sct" };
-    assertEquals(JSON.parse(kv.values.get("regions.json")!), persisted);
-    assertEquals(kv.writes, ["regions.json"]);
-    assertEquals(
-      await Deno.readTextFile(`${laptop}/.cache/regions.json`),
+    deepStrictEqual(JSON.parse(kv.values.get("regions.json")!), persisted);
+    deepStrictEqual(kv.writes, ["regions.json"]);
+    strictEqual(
+      await readFile(`${laptop}/.cache/regions.json`, "utf8"),
       REGIONS_SEED,
     );
 
     await runDownload(laptop);
-    await assertRegionResult(`${laptop}/regions-result.json`, [
-      "gb-eng",
-      "gb-sct",
-    ], [
-      EDINBURGH,
-    ]);
-    assertEquals(
-      JSON.parse(await Deno.readTextFile(`${laptop}/.cache/regions.json`)),
+    await assertRegionResult(
+      `${laptop}/regions-result.json`,
+      ["gb-eng", "gb-sct"],
+      [EDINBURGH],
+    );
+    deepStrictEqual(
+      JSON.parse(await readFile(`${laptop}/.cache/regions.json`, "utf8")),
       persisted,
     );
     await runDownload(laptop);
-    await assertRegionResult(`${laptop}/regions-result.json`, [
-      "gb-eng",
-      "gb-sct",
-    ], []);
+    await assertRegionResult(
+      `${laptop}/regions-result.json`,
+      ["gb-eng", "gb-sct"],
+      [],
+    );
 
     await regionTasks(retry, coordinates);
-    assertEquals(await kv.run(retry), 0);
+    strictEqual(await kv.run(retry), 0);
     await assertRegionResult(
       `${retry}/dist/data.json`,
       ["gb-eng", "gb-sct"],
       [],
     );
-    assertEquals(kv.writes, ["regions.json"]);
+    deepStrictEqual(kv.writes, ["regions.json"]);
   });
 });
 
-Deno.test("a recorded Nominatim 429 falls back to gb without persisting a region", async () => {
+test("a recorded Nominatim 429 falls back to gb without persisting a region", async () => {
   await withTempDir(async (directory) => {
     await regionTasks(directory, [LONDON, CARDIFF], { status: 429 });
     const kv = recordKv();
 
-    assertEquals(await kv.run(directory), 0);
-    await assertRegionResult(`${directory}/dist/data.json`, ["gb-eng", "gb"], [
-      CARDIFF,
-    ]);
-    assertEquals(kv.values.get("regions.json"), REGIONS_SEED);
-    assertEquals(kv.writes, []);
+    strictEqual(await kv.run(directory), 0);
+    await assertRegionResult(
+      `${directory}/dist/data.json`,
+      ["gb-eng", "gb"],
+      [CARDIFF],
+    );
+    strictEqual(kv.values.get("regions.json"), REGIONS_SEED);
+    deepStrictEqual(kv.writes, []);
   });
 });
 
-Deno.test("an unusable KV seed prevents download and build", async (t) => {
-  for (
-    const [name, status, body, diagnostic] of [
-      ["missing seed", 404, KV_OPTIONS.apiToken, "HTTP 404"],
-      ["forbidden seed", 403, KV_OPTIONS.apiToken, "HTTP 403"],
-      [
-        "malformed JSON",
-        200,
-        `{broken:${KV_OPTIONS.apiToken}`,
-        "Restore a valid JSON object",
-      ],
-      ["array seed", 200, "[]", "Restore a valid JSON object"],
-      ["null seed", 200, "null", "Restore a valid JSON object"],
-    ] as const
-  ) {
-    await t.step(name, async () => {
+test("an unusable KV seed prevents download and build", async (t) => {
+  for (const [name, status, body, diagnostic] of [
+    ["missing seed", 404, KV_OPTIONS.apiToken, "HTTP 404"],
+    ["forbidden seed", 403, KV_OPTIONS.apiToken, "HTTP 403"],
+    [
+      "malformed JSON",
+      200,
+      `{broken:${KV_OPTIONS.apiToken}`,
+      "Restore a valid JSON object",
+    ],
+    ["array seed", 200, "[]", "Restore a valid JSON object"],
+    ["null seed", 200, "null", "Restore a valid JSON object"],
+  ] as const) {
+    await t.test(name, async () => {
       await withTempDir(async (directory) => {
         await tasks(directory, MARK_DOWNLOAD);
         const kv = recordKv((_request, key) =>
-          key === "weather.json" ? new Response(body, { status }) : undefined
+          key === "weather.json" ? new Response(body, { status }) : undefined,
         );
-        const error = await assertRejects(
-          () => kv.run(directory),
-          Error,
-          diagnostic,
-        );
-        assertFalse(error.message.includes(KV_OPTIONS.apiToken));
+        await assertBuildFailure(() => kv.run(directory), diagnostic);
         await assertAbsent(`${directory}/downloaded`);
         await assertAbsent(`${directory}/built`);
-        assertEquals(kv.writes, []);
+        deepStrictEqual(kv.writes, []);
       });
     });
   }
@@ -295,119 +312,165 @@ Deno.test("an unusable KV seed prevents download and build", async (t) => {
 
 const NEW_WEATHER =
   '{ "51.5,-0.1,2024-01-06": { "temperatureC": 8, "weatherCode": 3, "windSpeedMs": 4, "windDirectionDeg": 180 } }\n';
-const UPDATE_WEATHER = `await Deno.writeTextFile(".cache/weather.json", ${
-  JSON.stringify(NEW_WEATHER)
-});`;
+const UPDATE_WEATHER = `await fs.writeFile(".cache/weather.json", ${JSON.stringify(
+  NEW_WEATHER,
+)});`;
 
-Deno.test("a failed download still persists completed cache updates but does not build", async () => {
+test("a failed download still persists completed cache updates but does not build", async () => {
   await withTempDir(async (directory) => {
-    await tasks(directory, evalTask(`${UPDATE_WEATHER} Deno.exit(23);`));
+    await tasks(directory, `${UPDATE_WEATHER} process.exitCode = 23;`);
     const kv = recordKv();
 
-    await assertRejects(
+    await assertBuildFailure(
       () => kv.run(directory),
-      Error,
       "Download task failed (exit 23)",
     );
-    assertEquals(kv.values.get("weather.json"), NEW_WEATHER);
-    assertEquals(kv.writes, ["weather.json"]);
+    strictEqual(kv.values.get("weather.json"), NEW_WEATHER);
+    deepStrictEqual(kv.writes, ["weather.json"]);
     await assertAbsent(`${directory}/built`);
   });
 });
 
-Deno.test("a failed KV write prevents building", async (t) => {
+test("a download task killed by a signal fails with exit 1 and blocks build", async () => {
+  await withTempDir(async (directory) => {
+    // The npm script replaces its shell with Node, so the parent is npm itself.
+    await tasks(
+      directory,
+      `${MARK_DOWNLOAD} process.kill(process.ppid, "SIGKILL");`,
+    );
+    const kv = recordKv();
+
+    await assertBuildFailure(
+      () => kv.run(directory),
+      "Download task failed (exit 1).",
+    );
+    strictEqual(await readFile(`${directory}/downloaded`, "utf8"), "");
+    await assertAbsent(`${directory}/built`);
+  });
+});
+
+test("a failed KV write prevents building", async (t) => {
   for (const status of [503, 200]) {
-    await t.step(`HTTP ${status}`, async () => {
+    await t.test(`HTTP ${status}`, async () => {
       await withTempDir(async (directory) => {
-        await tasks(directory, evalTask(UPDATE_WEATHER));
+        await tasks(directory, UPDATE_WEATHER);
         const kv = recordKv((request) =>
           request.method === "PUT"
-            ? Response.json({ success: false, details: KV_OPTIONS.apiToken }, {
-              status,
-            })
-            : undefined
+            ? Response.json(
+                { success: false, details: KV_OPTIONS.apiToken },
+                {
+                  status,
+                },
+              )
+            : undefined,
         );
 
-        const error = await assertRejects(
+        await assertBuildFailure(
           () => kv.run(directory),
-          Error,
           status === 503 ? "HTTP 503" : "did not confirm saving weather.json",
         );
-        assertFalse(error.message.includes(KV_OPTIONS.apiToken));
-        assertEquals(kv.writes, ["weather.json"]);
-        assertEquals(kv.values.get("weather.json"), WEATHER_SEED);
+        deepStrictEqual(kv.writes, ["weather.json"]);
+        strictEqual(kv.values.get("weather.json"), WEATHER_SEED);
         await assertAbsent(`${directory}/built`);
       });
     });
   }
 });
 
-Deno.test("an unreadable local cache prevents building without losing the other update", async () => {
+test("an unreadable local cache prevents building without losing the other update", async () => {
   await withTempDir(async (directory) => {
     await tasks(
       directory,
-      evalTask(`${UPDATE_WEATHER} await Deno.remove(".cache/regions.json");`),
+      `${UPDATE_WEATHER} await fs.rm(".cache/regions.json");`,
     );
     const kv = recordKv();
 
-    await assertRejects(
+    await assertBuildFailure(
       () => kv.run(directory),
-      Error,
       "Could not read the updated cache file regions.json",
     );
-    assertEquals(kv.writes, ["weather.json"]);
-    assertEquals(kv.values.get("weather.json"), NEW_WEATHER);
+    deepStrictEqual(kv.writes, ["weather.json"]);
+    strictEqual(kv.values.get("weather.json"), NEW_WEATHER);
     await assertAbsent(`${directory}/built`);
   });
 });
 
-Deno.test("local publish with missing credentials does not upload an old dist", async () => {
-  await withTempDir(async (directory) => {
-    const config = JSON.parse(
-      await Deno.readTextFile(new URL("deno.json", REPO)),
-    );
-    await Deno.writeTextFile(
-      `${directory}/deno.json`,
-      JSON.stringify({ ...config, nodeModulesDir: "none" }),
-    );
-    await Deno.copyFile(new URL("deno.lock", REPO), `${directory}/deno.lock`);
-    for (const entry of ["scripts", "src"]) {
-      await Deno.symlink(new URL(entry, REPO), `${directory}/${entry}`);
-    }
-    await Deno.writeTextFile(`${directory}/.env`, "# No credentials\n");
-    await Deno.mkdir(`${directory}/dist`);
-    await Deno.writeTextFile(`${directory}/dist/index.html`, "Previous build");
-    const bin = `${directory}/bin`;
-    await Deno.mkdir(bin);
-    await Deno.writeTextFile(
-      `${bin}/npx`,
-      '#!/bin/sh\nprintf "%s\\n" "$@" > uploaded\n',
-      { mode: 0o755 },
-    );
+test("local publish with missing credentials does not upload an old dist", async (t) => {
+  const dotenvCredentials =
+    "PARKRUN_ATHLETE_ID=123\nPARKRUN_PASSWORD=fixture-password\n";
+  for (const [name, dotenv, inherited] of [
+    ["missing credentials", "# No credentials\n", {}],
+    [
+      "empty inherited athlete ID",
+      dotenvCredentials,
+      { PARKRUN_ATHLETE_ID: "" },
+    ],
+    ["empty inherited password", dotenvCredentials, { PARKRUN_PASSWORD: "" }],
+  ] as const) {
+    await t.test(name, async () => {
+      await withTempDir(async (directory) => {
+        await copyFile(
+          new URL("package.json", REPO),
+          `${directory}/package.json`,
+        );
+        for (const entry of ["scripts", "src"]) {
+          await symlink(
+            fileURLToPath(new URL(entry, REPO)),
+            `${directory}/${entry}`,
+          );
+        }
+        await writeFile(`${directory}/.env`, dotenv);
+        await mkdir(`${directory}/dist`);
+        await writeFile(`${directory}/dist/index.html`, "Previous build");
+        const bin = `${directory}/node_modules/.bin`;
+        await mkdir(bin, { recursive: true });
+        await writeFile(
+          `${bin}/wrangler`,
+          '#!/bin/sh\nprintf "%s\\n" "$@" > uploaded\n',
+          { mode: 0o755 },
+        );
+        // Keep a broken credential guard from sending the fixture credentials.
+        await writeFile(
+          `${directory}/block-requests.mjs`,
+          `import { writeFileSync } from "node:fs";
+globalThis.fetch = async () => {
+  writeFileSync("requested", "");
+  return new Response(null, { status: 403 });
+};
+`,
+        );
+        const env = {
+          PATH: process.env.PATH,
+          TMPDIR: process.env.TMPDIR,
+          HOME: directory,
+          NODE_OPTIONS: "--import=./block-requests.mjs",
+          ...inherited,
+        };
 
-    const env: Record<string, string> = {
-      PATH: `${bin}:${Deno.env.get("PATH") ?? ""}`,
-    };
-    for (const key of ["HOME", "DENO_DIR", "XDG_CACHE_HOME", "TMPDIR"]) {
-      const value = Deno.env.get(key);
-      if (value !== undefined) env[key] = value;
-    }
-    const result = await new Deno.Command(Deno.execPath(), {
-      args: ["task", "publish"],
-      cwd: directory,
-      clearEnv: true,
-      env,
-    }).output();
-
-    assertFalse(result.success);
-    assertStringIncludes(
-      new TextDecoder().decode(result.stderr),
-      "PARKRUN_ATHLETE_ID and PARKRUN_PASSWORD environment variables are required",
-    );
-    await assertAbsent(`${directory}/uploaded`);
-    assertEquals(
-      await Deno.readTextFile(`${directory}/dist/index.html`),
-      "Previous build",
-    );
-  });
+        await rejects(
+          runFile("npm", ["run", "publish:dist"], { cwd: directory, env }),
+          (error) => {
+            ok(error instanceof Error);
+            ok(
+              "code" in error &&
+                typeof error.code === "number" &&
+                error.code !== 0,
+            );
+            ok("stderr" in error && typeof error.stderr === "string");
+            match(
+              error.stderr,
+              /PARKRUN_ATHLETE_ID and PARKRUN_PASSWORD environment variables are required/,
+            );
+            return true;
+          },
+        );
+        await assertAbsent(`${directory}/requested`);
+        await assertAbsent(`${directory}/uploaded`);
+        strictEqual(
+          await readFile(`${directory}/dist/index.html`, "utf8"),
+          "Previous build",
+        );
+      });
+    });
+  }
 });

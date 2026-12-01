@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { deepStrictEqual, rejects } from "node:assert/strict";
+import { test } from "node:test";
 import { fetchEventCountryISOs, lookupEventsById } from "./events-api.ts";
 
 const mockEvent = {
@@ -14,15 +15,15 @@ const mockEvent = {
   url: "https://www.parkrun.org.uk/bushy/",
 };
 
-Deno.test("lookupEventsById returns empty array for empty inputs", async () => {
+test("lookupEventsById returns empty array for empty inputs", async () => {
   const result = await lookupEventsById([]);
-  assertEquals(result, []);
+  deepStrictEqual(result, []);
 });
 
-Deno.test("lookupEventsById parses well-formed GraphQL response", async () => {
+test("lookupEventsById parses well-formed GraphQL response", async () => {
   const mockFetch: typeof fetch = (_input, init) => {
     const body = JSON.parse(init?.body as string);
-    assertEquals(body.variables.inputs, [
+    deepStrictEqual(body.variables.inputs, [
       { id: 1, asOf: "2026-08-24", fallbackToEarliest: true },
     ]);
 
@@ -45,19 +46,18 @@ Deno.test("lookupEventsById parses well-formed GraphQL response", async () => {
     );
   };
 
-  const result = await lookupEventsById(
-    [{ id: 1, asOf: "2026-08-24" }],
-    { fetchImpl: mockFetch },
-  );
+  const result = await lookupEventsById([{ id: 1, asOf: "2026-08-24" }], {
+    fetchImpl: mockFetch,
+  });
 
-  assertEquals(result.length, 1);
-  assertEquals(result[0]!.status, "FOUND");
-  assertEquals(result[0]!.event?.id, 1);
-  assertEquals(result[0]!.event?.slug, "bushy");
-  assertEquals(result[0]!.event?.shortName, "Bushy Park");
+  deepStrictEqual(result.length, 1);
+  deepStrictEqual(result[0]!.status, "FOUND");
+  deepStrictEqual(result[0]!.event?.id, 1);
+  deepStrictEqual(result[0]!.event?.slug, "bushy");
+  deepStrictEqual(result[0]!.event?.shortName, "Bushy Park");
 });
 
-Deno.test("lookupEventsById throws on GraphQL errors", async () => {
+test("lookupEventsById throws on GraphQL errors", async () => {
   const mockFetch: typeof fetch = () =>
     Promise.resolve(
       new Response(
@@ -68,18 +68,18 @@ Deno.test("lookupEventsById throws on GraphQL errors", async () => {
       ),
     );
 
-  await assertRejects(
+  await rejects(
     () =>
       lookupEventsById([{ id: 1, asOf: "2026-08-24" }], {
         fetchImpl: mockFetch,
         retryOptions: { retries: 0 },
       }),
-    Error,
-    "Invalid query",
+    (error) =>
+      error instanceof Error && error.message.includes("Invalid query"),
   );
 });
 
-Deno.test("lookupEventsById chunks requests larger than 100", async () => {
+test("lookupEventsById chunks requests larger than 100", async () => {
   let callCount = 0;
   const mockFetch: typeof fetch = (_input, init) => {
     callCount++;
@@ -88,14 +88,14 @@ Deno.test("lookupEventsById chunks requests larger than 100", async () => {
       new Response(
         JSON.stringify({
           data: {
-            events: body.variables.inputs.map((
-              input: { id: number; asOf: string },
-            ) => ({
-              status: "FOUND",
-              requestedId: input.id,
-              requestedDate: input.asOf,
-              event: { ...mockEvent, id: input.id },
-            })),
+            events: body.variables.inputs.map(
+              (input: { id: number; asOf: string }) => ({
+                status: "FOUND",
+                requestedId: input.id,
+                requestedDate: input.asOf,
+                event: { ...mockEvent, id: input.id },
+              }),
+            ),
           },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
@@ -109,64 +109,61 @@ Deno.test("lookupEventsById chunks requests larger than 100", async () => {
   }));
 
   const result = await lookupEventsById(inputs, { fetchImpl: mockFetch });
-  assertEquals(callCount, 2);
-  assertEquals(result.length, 150);
-  assertEquals(result[149].requestedId, 150);
+  deepStrictEqual(callCount, 2);
+  deepStrictEqual(result.length, 150);
+  deepStrictEqual(result[149].requestedId, 150);
 });
 
-Deno.test("lookupEventsById rejects malformed or incomplete batches", async () => {
+test("lookupEventsById rejects malformed or incomplete batches", async () => {
   const lookup = {
     status: "FOUND",
     requestedId: 1,
     requestedDate: "2026-08-24",
     event: mockEvent,
   };
-  for (
-    const response of [
-      {},
-      { data: {} },
-      { data: { events: [] } },
-      { data: { events: [lookup, lookup] } },
-      { data: { events: [{ ...lookup, requestedId: 2 }] } },
-      { data: { events: [{ ...lookup, requestedDate: "2026-08-25" }] } },
-      { data: { events: [{ ...lookup, event: { ...mockEvent, id: 2 } }] } },
-      {
-        data: {
-          events: [{ ...lookup, event: { ...mockEvent, latitude: 91 } }],
-        },
+  for (const response of [
+    {},
+    { data: {} },
+    { data: { events: [] } },
+    { data: { events: [lookup, lookup] } },
+    { data: { events: [{ ...lookup, requestedId: 2 }] } },
+    { data: { events: [{ ...lookup, requestedDate: "2026-08-25" }] } },
+    { data: { events: [{ ...lookup, event: { ...mockEvent, id: 2 } }] } },
+    {
+      data: {
+        events: [{ ...lookup, event: { ...mockEvent, latitude: 91 } }],
       },
-      {
-        data: {
-          events: [{
+    },
+    {
+      data: {
+        events: [
+          {
             ...lookup,
             event: { ...mockEvent, url: "javascript:alert(1)" },
-          }],
-        },
+          },
+        ],
       },
-      { data: { events: [{ ...lookup, event: null }] } },
-      { data: { events: [{ ...lookup, status: "NOT_FOUND" }] } },
-    ]
-  ) {
-    await assertRejects(() =>
-      lookupEventsById(
-        [{ id: 1, asOf: "2026-08-24" }],
-        { fetchImpl: () => Promise.resolve(Response.json(response)) },
-      )
+    },
+    { data: { events: [{ ...lookup, event: null }] } },
+    { data: { events: [{ ...lookup, status: "NOT_FOUND" }] } },
+  ]) {
+    await rejects(() =>
+      lookupEventsById([{ id: 1, asOf: "2026-08-24" }], {
+        fetchImpl: () => Promise.resolve(Response.json(response)),
+      }),
     );
   }
 });
 
-Deno.test("fetchEventCountryISOs falls back after malformed data or GraphQL errors", async () => {
-  for (
-    const response of [
-      { data: { countries: [{ code: "97" }] } },
-      {
-        data: { countries: [{ code: 97 }] },
-        errors: [{ message: "Partial failure" }],
-      },
-    ]
-  ) {
-    assertEquals(
+test("fetchEventCountryISOs falls back after malformed data or GraphQL errors", async () => {
+  for (const response of [
+    { data: { countries: [{ code: "97" }] } },
+    {
+      data: { countries: [{ code: 97 }] },
+      errors: [{ message: "Partial failure" }],
+    },
+  ]) {
+    deepStrictEqual(
       await fetchEventCountryISOs({
         fetchImpl: () => Promise.resolve(Response.json(response)),
       }),
@@ -175,17 +172,13 @@ Deno.test("fetchEventCountryISOs falls back after malformed data or GraphQL erro
   }
 });
 
-Deno.test("fetchEventCountryISOs maps country codes to ISOs", async () => {
+test("fetchEventCountryISOs maps country codes to ISOs", async () => {
   const mockFetch: typeof fetch = () =>
     Promise.resolve(
       new Response(
         JSON.stringify({
           data: {
-            countries: [
-              { code: 97 },
-              { code: 3 },
-              { code: 42 },
-            ],
+            countries: [{ code: 97 }, { code: 3 }, { code: 42 }],
           },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
@@ -193,5 +186,5 @@ Deno.test("fetchEventCountryISOs maps country codes to ISOs", async () => {
     );
 
   const isos = await fetchEventCountryISOs({ fetchImpl: mockFetch });
-  assertEquals(isos, ["au", "gb", "ie"]);
+  deepStrictEqual(isos, ["au", "gb", "ie"]);
 });

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import type { Athlete, Run, Weather } from "../../types.ts";
 import type { EventContext } from "./event-context.ts";
 import { buildProfile } from "./profile.ts";
@@ -60,7 +61,7 @@ const weather: Weather = {
   windDirectionDeg: 180,
 };
 
-Deno.test("buildProfile orchestrates context and enrichment once per run", async () => {
+test("buildProfile orchestrates context and enrichment once per run", async () => {
   let contextCalls = 0;
   let weatherRequests: readonly WeatherRun[] = [];
   let regionRequests: readonly LatLng[] = [];
@@ -79,53 +80,47 @@ Deno.test("buildProfile orchestrates context and enrichment once per run", async
       weatherRequests = requests;
       return Promise.resolve(
         new Map([
-          [
-            getWeatherKey(
-              knownEvent.coordinates!,
-              runs[0].eventDate,
-            ),
-            weather,
-          ],
+          [getWeatherKey(knownEvent.coordinates!, runs[0].eventDate), weather],
         ]),
       );
     },
     resolveRegions: (coordinates) => {
       regionRequests = coordinates;
       return Promise.resolve(
-        new Map([
-          [getRegionKey(knownEvent.coordinates!), "gb-eng"],
-        ]),
+        new Map([[getRegionKey(knownEvent.coordinates!), "gb-eng"]]),
       );
     },
     now: () => new Date("2026-08-18T12:00:00.000Z"),
     warn: (message) => warnings.push(message),
   });
 
-  assertEquals(contextCalls, 2);
-  assertEquals(weatherRequests, [{
-    eventDate: runs[0].eventDate,
-    coordinates: knownEvent.coordinates!,
-  }]);
-  assertEquals(regionRequests, [knownEvent.coordinates!]);
-  assertEquals(warnings, [
+  deepStrictEqual(contextCalls, 2);
+  deepStrictEqual(weatherRequests, [
+    {
+      eventDate: runs[0].eventDate,
+      coordinates: knownEvent.coordinates!,
+    },
+  ]);
+  deepStrictEqual(regionRequests, [knownEvent.coordinates!]);
+  deepStrictEqual(warnings, [
     "Skipping weather for 1 runs with no event coordinates",
   ]);
-  assertEquals(profile.generatedAt, "2026-08-18T12:00:00.000Z");
-  assertEquals(profile.eventCountries, ["fr", "gb"]);
-  assertEquals(profile.athlete, {
+  deepStrictEqual(profile.generatedAt, "2026-08-18T12:00:00.000Z");
+  deepStrictEqual(profile.eventCountries, ["fr", "gb"]);
+  deepStrictEqual(profile.athlete, {
     id: 123,
     fullName: "Élodie McDonald",
     clubName: "Test Club",
     homeRun: "Home parkrun",
     homeRunShortName: "Home",
   });
-  assertEquals(profile.runs[0].countryISO, "gb-eng");
-  assertEquals(profile.runs[0].weather, weather);
-  assertEquals(profile.runs[1].countryISO, "fr");
-  assertEquals(profile.runs[1].weather, null);
+  deepStrictEqual(profile.runs[0].countryISO, "gb-eng");
+  deepStrictEqual(profile.runs[0].weather, weather);
+  deepStrictEqual(profile.runs[1].countryISO, "fr");
+  deepStrictEqual(profile.runs[1].weather, null);
 });
 
-Deno.test("buildProfile skips the home-run lookup when it is absent", async () => {
+test("buildProfile skips the home-run lookup when it is absent", async () => {
   let homeRunLookups = 0;
 
   const profile = await buildProfile({
@@ -142,6 +137,6 @@ Deno.test("buildProfile skips the home-run lookup when it is absent", async () =
     now: () => new Date("2026-08-18T12:00:00.000Z"),
   });
 
-  assertEquals(homeRunLookups, 0);
-  assertEquals(profile.athlete.homeRunShortName, null);
+  deepStrictEqual(homeRunLookups, 0);
+  deepStrictEqual(profile.athlete.homeRunShortName, null);
 });

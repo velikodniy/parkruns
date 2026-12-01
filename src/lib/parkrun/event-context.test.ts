@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import type { Run } from "../../types.ts";
 import { contextualizeRuns, type EventContext } from "./event-context.ts";
 
@@ -18,7 +19,7 @@ const run: Run = {
   wasFirstVisit: false,
 };
 
-Deno.test("contextualizeRuns resolves each run once", () => {
+test("contextualizeRuns resolves each run once", () => {
   const event: EventContext = {
     coordinates: [51.4, -0.3],
     countryISO: "gb",
@@ -30,10 +31,10 @@ Deno.test("contextualizeRuns resolves each run once", () => {
 
   const result = contextualizeRuns([run], (input) => {
     calls++;
-    assertEquals(input, run);
+    deepStrictEqual(input, run);
     return event;
   });
 
-  assertEquals(calls, 1);
-  assertEquals(result, [{ run, event }]);
+  deepStrictEqual(calls, 1);
+  deepStrictEqual(result, [{ run, event }]);
 });

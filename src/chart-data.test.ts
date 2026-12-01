@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import {
   buildAgeGradeChartData,
   buildFinishTimeChartData,
@@ -30,46 +31,41 @@ function run(
   };
 }
 
-Deno.test("age grade chart data sorts runs and includes scores above 100%", () => {
+test("age grade chart data sorts runs and includes scores above 100%", () => {
   const later = run(1200, "2026-08-15T00:00:00.000Z", 101.1);
   const earlier = run(1210, "2026-08-08T00:00:00.000Z", 70);
 
   const data = buildAgeGradeChartData([later, earlier]);
 
-  assertEquals(data.runs, [earlier, later]);
-  assertEquals(data.domain, [35, 106.1]);
+  deepStrictEqual(data.runs, [earlier, later]);
+  deepStrictEqual(data.domain, [35, 106.1]);
 });
 
-Deno.test("finish time domain includes slow outliers", () => {
-  const domain = getFinishTimeDomain(
-    [run(1200), run(1250), run(7200)],
-    [],
-  );
+test("finish time domain includes slow outliers", () => {
+  const domain = getFinishTimeDomain([run(1200), run(1250), run(7200)], []);
 
-  assertEquals(domain, [1185, 7215]);
+  deepStrictEqual(domain, [1185, 7215]);
 });
 
-Deno.test("finish time chart keeps recent runs but derives medals from all runs", () => {
+test("finish time chart keeps recent runs but derives medals from all runs", () => {
   const runs = Array.from({ length: 26 }, (_, index) =>
-    run(
-      1300 + index,
-      new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
-    ));
+    run(1300 + index, new Date(Date.UTC(2026, 0, index + 1)).toISOString()),
+  );
   runs[0] = run(1100, runs[0].eventDate);
 
   const data = buildFinishTimeChartData(runs.reverse());
 
-  assertEquals(data.visibleRuns.length, 25);
-  assertEquals(data.visibleRuns[0].eventDate, "2026-01-02T00:00:00.000Z");
-  assertEquals(data.topFinishes[0].finishTimeSeconds, 1100);
-  assertEquals(data.domain[0], 1085);
-  assertEquals(data.rollingMedian?.length, 25);
+  deepStrictEqual(data.visibleRuns.length, 25);
+  deepStrictEqual(data.visibleRuns[0].eventDate, "2026-01-02T00:00:00.000Z");
+  deepStrictEqual(data.topFinishes[0].finishTimeSeconds, 1100);
+  deepStrictEqual(data.domain[0], 1085);
+  deepStrictEqual(data.rollingMedian?.length, 25);
 });
 
-Deno.test("finish time summary sorts a copy before calculating quantiles", () => {
+test("finish time summary sorts a copy before calculating quantiles", () => {
   const times = [1800, 1200];
 
-  assertEquals(summarizeFinishTimes(times), {
+  deepStrictEqual(summarizeFinishTimes(times), {
     min: 1200,
     q1: 1350,
     median: 1500,
@@ -77,11 +73,11 @@ Deno.test("finish time summary sorts a copy before calculating quantiles", () =>
     max: 1800,
     count: 2,
   });
-  assertEquals(times, [1800, 1200]);
+  deepStrictEqual(times, [1800, 1200]);
 });
 
-Deno.test("monthly finish time data groups and sorts unsorted runs", () => {
-  assertEquals(
+test("monthly finish time data groups and sorts unsorted runs", () => {
+  deepStrictEqual(
     buildMonthlyFinishTimeData([
       run(1800, "2026-02-14T00:00:00.000Z"),
       run(1200, "2026-01-10T00:00:00.000Z"),

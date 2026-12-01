@@ -1,19 +1,23 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual, rejects } from "node:assert/strict";
+import { test } from "node:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import { JsonCache } from "./cache.ts";
 
 async function withTempDir(fn: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await Deno.makeTempDir();
+  const dir = await mkdtemp(join(tmpdir(), "parkruns-cache-"));
   try {
     await fn(dir);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
-Deno.test("JsonCache ignores invalid cached values", async () => {
+test("JsonCache ignores invalid cached values", async () => {
   await withTempDir(async (directory) => {
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/values.json`,
       JSON.stringify({ valid: "value", invalid: null }),
     );
@@ -22,11 +26,11 @@ Deno.test("JsonCache ignores invalid cached values", async () => {
       schema: z.string(),
     });
 
-    assertEquals(await cache.load(), new Map([["valid", "value"]]));
+    deepStrictEqual(await cache.load(), new Map([["valid", "value"]]));
   });
 });
 
-Deno.test("JsonCache retries keys omitted after a transient failure", async () => {
+test("JsonCache retries keys omitted after a transient failure", async () => {
   await withTempDir(async (directory) => {
     const cache = new JsonCache<string>("values.json", {
       directory,
@@ -43,14 +47,14 @@ Deno.test("JsonCache retries keys omitted after a transient failure", async () =
       return Promise.resolve(new Map([["missing", "recovered"]]));
     });
 
-    assertEquals(fetches, 2);
-    assertEquals(resolved.get("missing"), "recovered");
+    deepStrictEqual(fetches, 2);
+    deepStrictEqual(resolved.get("missing"), "recovered");
   });
 });
 
-Deno.test("JsonCache retains parsed schema output", async () => {
+test("JsonCache retains parsed schema output", async () => {
   await withTempDir(async (directory) => {
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/values.json`,
       JSON.stringify({ key: " value " }),
     );
@@ -59,6 +63,23 @@ Deno.test("JsonCache retains parsed schema output", async () => {
       schema: z.string().transform((value) => value.trim()),
     });
 
-    assertEquals(await cache.load(), new Map([["key", "value"]]));
+    deepStrictEqual(await cache.load(), new Map([["key", "value"]]));
+  });
+});
+
+test("JsonCache rebuilds corrupt JSON but propagates read errors", async () => {
+  await withTempDir(async (directory) => {
+    const path = `${directory}/values.json`;
+    const cache = new JsonCache("values.json", {
+      directory,
+      schema: z.string(),
+    });
+
+    await writeFile(path, "{");
+    deepStrictEqual(await cache.load(), new Map());
+
+    await rm(path);
+    await mkdir(path);
+    await rejects(() => cache.load(), { code: "EISDIR" });
   });
 });

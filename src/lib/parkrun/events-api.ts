@@ -6,9 +6,10 @@ export const DEFAULT_GRAPHQL_ENDPOINT =
   "https://parkrun-events.vlcdn.dev/graphql";
 const BATCH_SIZE = 100;
 
-const HttpUrlSchema = z.string().url().refine((value) =>
-  ["http:", "https:"].includes(new URL(value).protocol)
-);
+const HttpUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => ["http:", "https:"].includes(new URL(value).protocol));
 
 const ApiEventSchema = z.object({
   id: z.number().int().positive(),
@@ -23,14 +24,18 @@ const ApiEventSchema = z.object({
   url: HttpUrlSchema,
 });
 
-const ApiEventLookupSchema = z.object({
-  requestedId: z.number().int().positive(),
-  requestedDate: z.string().date(),
-}).and(z.discriminatedUnion("status", [
-  z.object({ status: z.literal("FOUND"), event: ApiEventSchema }),
-  z.object({ status: z.literal("NOT_FOUND"), event: z.null() }),
-  z.object({ status: z.literal("NO_ARCHIVE_COVERAGE"), event: z.null() }),
-]));
+const ApiEventLookupSchema = z
+  .object({
+    requestedId: z.number().int().positive(),
+    requestedDate: z.string().date(),
+  })
+  .and(
+    z.discriminatedUnion("status", [
+      z.object({ status: z.literal("FOUND"), event: ApiEventSchema }),
+      z.object({ status: z.literal("NOT_FOUND"), event: z.null() }),
+      z.object({ status: z.literal("NO_ARCHIVE_COVERAGE"), event: z.null() }),
+    ]),
+  );
 
 export type ApiEvent = z.infer<typeof ApiEventSchema>;
 export type ApiEventLookup = z.infer<typeof ApiEventLookupSchema>;
@@ -88,9 +93,11 @@ const COUNTRIES_QUERY = `
 `;
 
 function getEndpoint(options?: EventsApiOptions): string {
-  return options?.endpoint ??
-    Deno.env.get("PARKRUN_EVENTS_API_URL") ??
-    DEFAULT_GRAPHQL_ENDPOINT;
+  return (
+    options?.endpoint ??
+    process.env.PARKRUN_EVENTS_API_URL ??
+    DEFAULT_GRAPHQL_ENDPOINT
+  );
 }
 
 async function requestGraphQL<T>(
@@ -99,14 +106,18 @@ async function requestGraphQL<T>(
   schema: z.ZodType<T>,
   options?: EventsApiOptions,
 ): Promise<T> {
-  const response = await fetchWithRetry(getEndpoint(options), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables }),
-  }, {
-    ...options?.retryOptions,
-    fetchImpl: options?.fetchImpl ?? options?.retryOptions?.fetchImpl,
-  });
+  const response = await fetchWithRetry(
+    getEndpoint(options),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    },
+    {
+      ...options?.retryOptions,
+      fetchImpl: options?.fetchImpl ?? options?.retryOptions?.fetchImpl,
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -117,9 +128,9 @@ async function requestGraphQL<T>(
   const envelope = GraphQLEnvelopeSchema.parse(await response.json());
   if (envelope.errors?.length) {
     throw new Error(
-      `parkrun-events API returned errors: ${
-        envelope.errors.map((error) => error.message).join(", ")
-      }`,
+      `parkrun-events API returned errors: ${envelope.errors
+        .map((error) => error.message)
+        .join(", ")}`,
     );
   }
   return schema.parse(envelope.data);

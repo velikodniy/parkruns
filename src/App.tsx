@@ -71,9 +71,7 @@ export function App() {
   return (
     <Container size="lg" py="xl">
       <Group justify="space-between" align="flex-start" mb={4}>
-        <Title order={1}>
-          {athlete.fullName}
-        </Title>
+        <Title order={1}>{athlete.fullName}</Title>
         <ThemeToggle />
       </Group>
 
@@ -102,12 +100,16 @@ export function App() {
           type="button"
           onClick={() => setShowUnvisitedCountries((visible) => !visible)}
           aria-expanded={showUnvisitedCountries}
-          aria-label={showUnvisitedCountries
-            ? "Hide unvisited parkrun countries"
-            : "Show unvisited parkrun countries"}
-          title={showUnvisitedCountries
-            ? "Hide unvisited countries"
-            : "Show unvisited countries"}
+          aria-label={
+            showUnvisitedCountries
+              ? "Hide unvisited parkrun countries"
+              : "Show unvisited parkrun countries"
+          }
+          title={
+            showUnvisitedCountries
+              ? "Hide unvisited countries"
+              : "Show unvisited countries"
+          }
           style={{
             display: "block",
             marginBottom: "var(--mantine-spacing-xl)",
@@ -126,18 +128,19 @@ export function App() {
                 title={getCountryName(iso) ?? iso}
               />
             ))}
-            {showUnvisitedCountries && unvisitedCountries.map((iso) => {
-              const countryName = getCountryName(iso) ?? iso;
-              return (
-                <CountryFlag
-                  key={iso}
-                  countryCode={iso}
-                  size={18}
-                  title={`${countryName} (not visited)`}
-                  dimmed
-                />
-              );
-            })}
+            {showUnvisitedCountries &&
+              unvisitedCountries.map((iso) => {
+                const countryName = getCountryName(iso) ?? iso;
+                return (
+                  <CountryFlag
+                    key={iso}
+                    countryCode={iso}
+                    size={18}
+                    title={`${countryName} (not visited)`}
+                    dimmed
+                  />
+                );
+              })}
           </Group>
         </button>
       )}
@@ -168,9 +171,11 @@ export function App() {
         <StatsCard
           label="Best Top %"
           value={`Top ${Math.round(stats.bestTopPercent)}%`}
-          secondary={stats.bestTopPercentRun
-            ? `${stats.bestTopPercentRun.position}\u00A0/\u00A0${stats.bestTopPercentRun.totalFinishers}`
-            : undefined}
+          secondary={
+            stats.bestTopPercentRun
+              ? `${stats.bestTopPercentRun.position}\u00A0/\u00A0${stats.bestTopPercentRun.totalFinishers}`
+              : undefined
+          }
         />
         <StatsCard
           label="Streak"

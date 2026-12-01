@@ -49,9 +49,7 @@ export function useD3Chart(
     const innerWidth = width - left - right;
     const innerHeight = height - top - bottom;
 
-    const g = svg
-      .append("g")
-      .attr("transform", `translate(${left},${top})`);
+    const g = svg.append("g").attr("transform", `translate(${left},${top})`);
 
     const tooltip = createTooltip(colors);
 

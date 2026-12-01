@@ -21,8 +21,8 @@ const USER_AGENT = "parkrun/1.2.7 CFNetwork/1121.2.2 Darwin/19.3.0";
 
 function getClientCredentials(): { user: string; pass: string } {
   return {
-    user: Deno.env.get("PARKRUN_CLIENT_ID") ?? "",
-    pass: Deno.env.get("PARKRUN_CLIENT_SECRET") ?? "",
+    user: process.env.PARKRUN_CLIENT_ID ?? "",
+    pass: process.env.PARKRUN_CLIENT_SECRET ?? "",
   };
 }
 
@@ -32,18 +32,23 @@ const PositiveIntegerStringSchema = z.string().refine((value) => {
   return Number.isSafeInteger(parsed) && parsed > 0;
 });
 
-const NonNegativeNumberStringSchema = z.string().refine((value) =>
-  /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value))
-);
+const NonNegativeNumberStringSchema = z
+  .string()
+  .refine(
+    (value) => /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value)),
+  );
 
 const EventDateSchema = z.string().refine((value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, value.length) === value;
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, value.length) === value
+  );
 });
 
-const FinishTimeSchema = z.string()
+const FinishTimeSchema = z
+  .string()
   .regex(/^\d{1,2}:[0-5]\d(?::[0-5]\d)?$/)
   .refine((value) => value.split(":").some((part) => Number(part) > 0));
 
@@ -53,13 +58,17 @@ const AuthResponseSchema = z.object({
 
 const AthleteResponseSchema = z.object({
   data: z.object({
-    Athletes: z.array(z.object({
-      AthleteID: PositiveIntegerStringSchema,
-      FirstName: z.string(),
-      LastName: z.string(),
-      ClubName: z.string().nullish(),
-      HomeRunName: z.string().nullish(),
-    })).min(1),
+    Athletes: z
+      .array(
+        z.object({
+          AthleteID: PositiveIntegerStringSchema,
+          FirstName: z.string(),
+          LastName: z.string(),
+          ClubName: z.string().nullish(),
+          HomeRunName: z.string().nullish(),
+        }),
+      )
+      .min(1),
   }),
 });
 
@@ -125,11 +134,10 @@ export function parseAthleteResponse(json: unknown): Athlete {
 }
 
 export function parseResultsResponse(json: unknown): RunResultResponse[] {
-  return parseResponse(
-    ResultsResponseSchema,
-    json,
-    "Unexpected runs response",
-  ).data.Results ?? [];
+  return (
+    parseResponse(ResultsResponseSchema, json, "Unexpected runs response").data
+      .Results ?? []
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -150,7 +158,8 @@ function parsePositiveInteger(value: unknown, field: string): number {
 
 export function parseRunStatsResponse(json: unknown): Map<string, number> {
   if (
-    !isRecord(json) || !isRecord(json.data) ||
+    !isRecord(json) ||
+    !isRecord(json.data) ||
     !Array.isArray(json.data.Runs)
   ) {
     throw new Error("Unexpected run summary response: missing data.Runs");
@@ -212,23 +221,27 @@ async function apiRequest(
   };
 
   if (options.auth) {
-    headers.Authorization = `Basic ${
-      btoa(`${options.auth.user}:${options.auth.pass}`)
-    }`;
+    headers.Authorization = `Basic ${btoa(
+      `${options.auth.user}:${options.auth.pass}`,
+    )}`;
   }
 
   if (options.contentType) {
     headers["Content-Type"] = options.contentType;
   }
 
-  const response = await fetchWithRetry(url.toString(), {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body,
-  }, {
-    onRetry: (attempt, why) =>
-      console.warn(`Retrying ${path} (attempt ${attempt + 1}): ${why}`),
-  });
+  const response = await fetchWithRetry(
+    url.toString(),
+    {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body,
+    },
+    {
+      onRetry: (attempt, why) =>
+        console.warn(`Retrying ${path} (attempt ${attempt + 1}): ${why}`),
+    },
+  );
 
   if (!response.ok) {
     throw new Error(`API error: ${response.status} ${response.statusText}`);

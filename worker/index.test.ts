@@ -1,9 +1,9 @@
-import {
-  assertEquals,
-  assertFalse,
-  assertRejects,
-  assertStringIncludes,
-} from "@std/assert";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test } from "node:test";
+import { inspect } from "node:util";
 import worker from "./index.ts";
 
 const HOOK_SECRET = "test-hook-secret";
@@ -14,45 +14,57 @@ const ACCEPTED_BUILD = {
   result: {},
 };
 
+type HookRequest = {
+  method: string | undefined;
+  path: string | undefined;
+  body: string;
+};
+
 async function withHook(
-  respond: (request: Request) => Response | Promise<Response>,
-  test: (env: { DEPLOY_HOOK_URL: string }) => Promise<void>,
+  respond: (request: HookRequest) => Response,
+  run: (env: { DEPLOY_HOOK_URL: string }) => Promise<void>,
 ): Promise<void> {
-  const abort = new AbortController();
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    signal: abort.signal,
-    onListen() {},
-  }, respond);
+  const server = createServer(async (request, reply) => {
+    let body = "";
+    for await (const chunk of request.setEncoding("utf8")) {
+      body += chunk;
+    }
+    const response = respond({
+      method: request.method,
+      path: request.url,
+      body,
+    });
+    reply.statusCode = response.status;
+    response.headers.forEach((value, name) => reply.setHeader(name, value));
+    reply.end(await response.text());
+  });
+  await once(server.listen(0, "127.0.0.1"), "listening");
   try {
-    await test({
-      DEPLOY_HOOK_URL: `http://127.0.0.1:${server.addr.port}/${HOOK_SECRET}`,
+    const { port } = server.address() as AddressInfo;
+    await run({
+      DEPLOY_HOOK_URL: `http://127.0.0.1:${port}/${HOOK_SECRET}`,
     });
   } finally {
-    abort.abort();
-    await server.finished;
+    await server[Symbol.asyncDispose]();
   }
 }
 
-Deno.test("scheduled requests one build with an empty POST", async () => {
-  const requests: { method: string; path: string; body: string }[] = [];
+test("scheduled requests one build with an empty POST", async () => {
+  const requests: HookRequest[] = [];
   await withHook(
-    async (request) => {
-      requests.push({
-        method: request.method,
-        path: new URL(request.url).pathname,
-        body: await request.text(),
-      });
+    (request) => {
+      requests.push(request);
       return Response.json(ACCEPTED_BUILD, { status: 202 });
     },
     (env) => worker.scheduled(undefined, env),
   );
-  assertEquals(requests, [{
-    method: "POST",
-    path: `/${HOOK_SECRET}`,
-    body: "",
-  }]);
+  assert.deepEqual(requests, [
+    {
+      method: "POST",
+      path: `/${HOOK_SECRET}`,
+      body: "",
+    },
+  ]);
 });
 
 const failures = [
@@ -79,63 +91,67 @@ const failures = [
 ];
 
 for (const { name, status, respond } of failures) {
-  Deno.test(`scheduled rejects ${name} without leaking the hook`, async () => {
+  test(`scheduled rejects ${name} without leaking the hook`, async () => {
     let calls = 0;
-    await withHook(() => {
-      calls++;
-      return respond();
-    }, async (env) => {
-      const error = await assertRejects(
-        () => worker.scheduled(undefined, env),
-        Error,
-      );
-      assertStringIncludes(error.message, `HTTP ${status}`);
-      assertFalse(Deno.inspect(error).includes(HOOK_SECRET));
-    });
-    assertEquals(calls, 1);
+    await withHook(
+      () => {
+        calls++;
+        return respond();
+      },
+      async (env) => {
+        await assert.rejects(
+          () => worker.scheduled(undefined, env),
+          (error) => {
+            assert.ok(error instanceof Error);
+            assert.ok(error.message.includes(`HTTP ${status}`));
+            assert.ok(!inspect(error).includes(HOOK_SECRET));
+            return true;
+          },
+        );
+      },
+    );
+    assert.equal(calls, 1);
   });
 }
 
-Deno.test("scheduled rejects redirects without following them or leaking the hook", async () => {
-  const paths: string[] = [];
-  await withHook((request) => {
-    const url = new URL(request.url);
-    paths.push(url.pathname);
-    return url.pathname === `/${HOOK_SECRET}`
-      ? Response.redirect(new URL("/target", url), 307)
-      : Response.json(ACCEPTED_BUILD);
-  }, async (env) => {
-    const error = await assertRejects(
-      () => worker.scheduled(undefined, env),
-      Error,
-    );
-    assertFalse(Deno.inspect(error).includes(HOOK_SECRET));
-  });
-  assertEquals(paths, [`/${HOOK_SECRET}`]);
+test("scheduled rejects redirects without following them or leaking the hook", async () => {
+  const paths: HookRequest["path"][] = [];
+  await withHook(
+    (request) => {
+      paths.push(request.path);
+      return request.path === `/${HOOK_SECRET}`
+        ? new Response(null, { status: 307, headers: { Location: "/target" } })
+        : Response.json(ACCEPTED_BUILD);
+    },
+    async (env) => {
+      await assert.rejects(
+        () => worker.scheduled(undefined, env),
+        (error) => {
+          assert.ok(error instanceof Error);
+          assert.ok(!inspect(error).includes(HOOK_SECRET));
+          return true;
+        },
+      );
+    },
+  );
+  assert.deepEqual(paths, [`/${HOOK_SECRET}`]);
 });
 
-Deno.test("unmatched HTTP requests return an empty 404 without calling the hook", async () => {
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = () => {
-    calls++;
-    return Promise.resolve(Response.json(ACCEPTED_BUILD));
-  };
-  try {
-    const handleRequest: (
-      request: Request,
-      env: { DEPLOY_HOOK_URL: string },
-    ) => Response | Promise<Response> = worker.fetch;
-    for (const method of ["GET", "POST"]) {
-      const response = await handleRequest(
-        new Request("https://parkruns.vlcdn.dev/refresh", { method }),
-        { DEPLOY_HOOK_URL: `https://hook.example/${HOOK_SECRET}` },
-      );
-      assertEquals(response.status, 404);
-      assertEquals(response.body, null);
-    }
-    assertEquals(calls, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
+test("unmatched HTTP requests return an empty 404 without calling the hook", async (t) => {
+  const hookFetch = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(Response.json(ACCEPTED_BUILD)),
+  );
+  const handleRequest: (
+    request: Request,
+    env: { DEPLOY_HOOK_URL: string },
+  ) => Response | Promise<Response> = worker.fetch;
+  for (const method of ["GET", "POST"]) {
+    const response = await handleRequest(
+      new Request("https://parkruns.vlcdn.dev/refresh", { method }),
+      { DEPLOY_HOOK_URL: `https://hook.example/${HOOK_SECRET}` },
+    );
+    assert.equal(response.status, 404);
+    assert.equal(response.body, null);
   }
+  assert.equal(hookFetch.mock.callCount(), 0);
 });

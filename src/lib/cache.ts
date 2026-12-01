@@ -1,11 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { writeTextFileAtomic } from "./fs.ts";
 
 const CACHE_DIR = ".cache";
 
 interface CacheSchema<T> {
-  safeParse(value: unknown):
-    | { success: true; data: T }
-    | { success: false };
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
 }
 
 interface JsonCacheOptions<T> {
@@ -25,16 +24,20 @@ export class JsonCache<T> {
   async load(): Promise<Map<string, T>> {
     let text: string;
     try {
-      text = await Deno.readTextFile(this.path);
+      text = await readFile(this.path, "utf8");
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) return new Map();
+      if (e instanceof Error && "code" in e && e.code === "ENOENT") {
+        return new Map();
+      }
       throw e;
     }
 
     try {
       const parsed: unknown = JSON.parse(text);
       if (
-        typeof parsed !== "object" || parsed === null || Array.isArray(parsed)
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed)
       ) {
         console.warn(`Ignoring invalid cache ${this.path}; rebuilding.`);
         return new Map();

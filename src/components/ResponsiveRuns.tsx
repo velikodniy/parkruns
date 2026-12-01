@@ -18,10 +18,7 @@ export function ResponsiveRuns({ runs }: Props) {
   const medalRanks = useMemo(
     () =>
       new Map(
-        getTopFinishes(runs).map((finish) => [
-          runKey(finish.run),
-          finish.rank,
-        ]),
+        getTopFinishes(runs).map((finish) => [runKey(finish.run), finish.rank]),
       ),
     [runs],
   );

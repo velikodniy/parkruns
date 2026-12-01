@@ -1,0 +1,48 @@
+{
+  "name": "parkruns",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "download": "node --env-file-if-exists=.env scripts/download-data.ts",
+    "dist": "npm run download && npm run build",
+    "build:cloudflare": "node scripts/cloudflare-build.ts",
+    "deploy:assets": "wrangler pages deploy dist --project-name parkruns --branch main",
+    "deploy:scheduler": "wrangler deploy --config worker/wrangler.jsonc",
+    "publish:dist": "npm run dist && npm run deploy:assets",
+    "wrangler": "wrangler",
+    "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings src scripts worker rsbuild.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"worker/**/*.test.ts\"",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@mantine/core": "7.17.8",
+    "@mantine/hooks": "7.17.8",
+    "@tabler/icons-react": "3.44.0",
+    "d3": "7.9.0",
+    "leaflet": "1.9.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-leaflet": "4.2.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "2.0.15",
+    "@rsbuild/plugin-react": "2.1.0",
+    "@types/d3": "7.4.3",
+    "@types/leaflet": "1.9.21",
+    "@types/node": "26.6.11",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "oxlint": "1.96.0",
+    "prettier": "3.10.1",
+    "typescript": "7.0.2",
+    "wrangler": "4.169.1"
+  }
+}

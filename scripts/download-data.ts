@@ -1,4 +1,3 @@
-import "@std/dotenv/load";
 import { authenticate, getAthlete, getRuns } from "../src/lib/parkrun/api.ts";
 import {
   fetchEventCountryISOs,
@@ -11,14 +10,14 @@ import { writeTextFileAtomic } from "../src/lib/fs.ts";
 import { fetchWeatherForRuns } from "../src/lib/parkrun/weather.ts";
 import { buildProfile } from "../src/lib/parkrun/profile.ts";
 
-const ATHLETE_ID = Deno.env.get("PARKRUN_ATHLETE_ID");
-const PASSWORD = Deno.env.get("PARKRUN_PASSWORD");
+const ATHLETE_ID = process.env.PARKRUN_ATHLETE_ID;
+const PASSWORD = process.env.PARKRUN_PASSWORD;
 
 if (!ATHLETE_ID || !PASSWORD) {
   console.error(
     "PARKRUN_ATHLETE_ID and PARKRUN_PASSWORD environment variables are required",
   );
-  Deno.exit(1);
+  process.exit(1);
 }
 
 async function downloadData(
@@ -41,9 +40,8 @@ async function downloadData(
   });
 
   const dynamicCountries = await fetchEventCountryISOs();
-  const eventCountries = dynamicCountries.length > 0
-    ? dynamicCountries
-    : getAllEventCountryISOs();
+  const eventCountries =
+    dynamicCountries.length > 0 ? dynamicCountries : getAllEventCountryISOs();
 
   const profile = await buildProfile({
     athlete,
@@ -65,5 +63,5 @@ async function downloadData(
 
 downloadData(ATHLETE_ID, PASSWORD).catch((err: Error) => {
   console.error("Failed:", err.message);
-  Deno.exit(1);
+  process.exitCode = 1;
 });

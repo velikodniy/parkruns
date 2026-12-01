@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import type { Run } from "../../types.ts";
 import {
   apiEventToContext,
@@ -39,10 +40,10 @@ function createRun(overrides: Partial<Run> = {}): Run {
   };
 }
 
-Deno.test("apiEventToContext correctly constructs EventContext", () => {
+test("apiEventToContext correctly constructs EventContext", () => {
   const context = apiEventToContext(mockBushy, 500);
 
-  assertEquals(context, {
+  deepStrictEqual(context, {
     coordinates: [51.410992, -0.335791],
     countryISO: "gb",
     displayName: "Bushy Park",
@@ -51,14 +52,14 @@ Deno.test("apiEventToContext correctly constructs EventContext", () => {
   });
 });
 
-Deno.test("fallbackEventContext cleanly handles unknown events", () => {
+test("fallbackEventContext cleanly handles unknown events", () => {
   const context = fallbackEventContext({
     eventId: 9999,
     eventEdition: 1,
     eventName: "Unknown parkrun",
   });
 
-  assertEquals(context, {
+  deepStrictEqual(context, {
     coordinates: null,
     countryISO: null,
     displayName: "Unknown",
@@ -67,7 +68,7 @@ Deno.test("fallbackEventContext cleanly handles unknown events", () => {
   });
 });
 
-Deno.test("resolveEventContexts resolves runs via mock API", async () => {
+test("resolveEventContexts resolves runs via mock API", async () => {
   const runs = [
     createRun({
       eventId: 1,
@@ -110,10 +111,10 @@ Deno.test("resolveEventContexts resolves runs via mock API", async () => {
     ];
 
     return Promise.resolve(
-      new Response(
-        JSON.stringify({ data: { events: lookups.toReversed() } }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+      new Response(JSON.stringify({ data: { events: lookups.toReversed() } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
     );
   };
 
@@ -123,24 +124,24 @@ Deno.test("resolveEventContexts resolves runs via mock API", async () => {
 
   // Check first Bushy run
   const context1 = resolver(runs[0]!);
-  assertEquals(context1.displayName, "Historic Bushy");
-  assertEquals(
+  deepStrictEqual(context1.displayName, "Historic Bushy");
+  deepStrictEqual(
     context1.resultsUrl,
     "https://www.parkrun.org.uk/bushy/results/100/",
   );
-  assertEquals(context1.coordinates, [51.410992, -0.335791]);
+  deepStrictEqual(context1.coordinates, [51.410992, -0.335791]);
 
   // Check second Bushy run (edition 101)
   const context2 = resolver(runs[1]!);
-  assertEquals(context2.displayName, "Bushy Park");
-  assertEquals(
+  deepStrictEqual(context2.displayName, "Bushy Park");
+  deepStrictEqual(
     context2.resultsUrl,
     "https://www.parkrun.org.uk/bushy/results/101/",
   );
 
   // Check missing event fallback
   const context3 = resolver(runs[2]!);
-  assertEquals(context3.displayName, "Missing");
-  assertEquals(context3.coordinates, null);
-  assertEquals(context3.eventUrl, null);
+  deepStrictEqual(context3.displayName, "Missing");
+  deepStrictEqual(context3.coordinates, null);
+  deepStrictEqual(context3.eventUrl, null);
 });

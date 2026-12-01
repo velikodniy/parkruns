@@ -61,7 +61,9 @@ function EventCell({
           </span>
           <EventLink url={eventUrl}>{eventName}</EventLink>
           <EventLink url={resultsUrl}>
-            <Text span size="xs" c="dimmed">#{eventEdition}</Text>
+            <Text span size="xs" c="dimmed">
+              #{eventEdition}
+            </Text>
           </EventLink>
         </span>
       }
@@ -150,11 +152,11 @@ export function RunsTable({ items, medalRanks }: Props) {
                         </Text>
                       </>
                     }
-                    secondary={`${
-                      getGenderSymbol(run.ageCategory)
-                    }\u00A0${run.genderPosition} · Top\u00A0${
-                      Math.round((run.position / run.totalFinishers) * 100)
-                    }\u00A0%`}
+                    secondary={`${getGenderSymbol(
+                      run.ageCategory,
+                    )}\u00A0${run.genderPosition} · Top\u00A0${Math.round(
+                      (run.position / run.totalFinishers) * 100,
+                    )}\u00A0%`}
                   />
                 </Table.Td>
 
@@ -168,13 +170,15 @@ export function RunsTable({ items, medalRanks }: Props) {
                 <Table.Td style={{ fontVariantNumeric: "tabular-nums" }}>
                   <Cell
                     primary={`${run.ageGrade.toFixed(1)}%`}
-                    secondary={delta
-                      ? (
+                    secondary={
+                      delta ? (
                         <Text span c={delta.color} inherit>
                           {delta.text}
                         </Text>
+                      ) : (
+                        "—"
                       )
-                      : "—"}
+                    }
                   />
                 </Table.Td>
 

@@ -40,10 +40,12 @@ export async function buildProfile(
 
   const weatherRuns = contextualRuns.flatMap(({ run, event }) => {
     if (event.coordinates === null) return [];
-    return [{
-      eventDate: run.eventDate,
-      coordinates: event.coordinates,
-    }];
+    return [
+      {
+        eventDate: run.eventDate,
+        coordinates: event.coordinates,
+      },
+    ];
   });
   const omittedWeatherRuns = contextualRuns.length - weatherRuns.length;
   if (omittedWeatherRuns > 0) {
@@ -56,7 +58,7 @@ export async function buildProfile(
   const weather = await dependencies.fetchWeather(weatherRuns);
 
   const ukCoordinates = contextualRuns.flatMap(({ event }) =>
-    event.countryISO === "gb" && event.coordinates ? [event.coordinates] : []
+    event.countryISO === "gb" && event.coordinates ? [event.coordinates] : [],
   );
   dependencies.log?.("Resolving regions...");
   const regions = await dependencies.resolveRegions(ukCoordinates);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import type { Run } from "./types.ts";
 import { buildCalendarYearData } from "./calendar-data.ts";
 
@@ -24,29 +25,29 @@ function occupiedWeekKeys(runs: Run[]): string[] {
   return buildCalendarYearData(runs).flatMap(({ year, weeks }) =>
     weeks
       .filter(({ count }) => count > 0)
-      .map(({ week, count }) => `${year}:${week.toISOString()}:${count}`)
+      .map(({ week, count }) => `${year}:${week.toISOString()}:${count}`),
   );
 }
 
-Deno.test("calendar data is empty when there are no runs", () => {
-  assertEquals(buildCalendarYearData([]), []);
+test("calendar data is empty when there are no runs", () => {
+  deepStrictEqual(buildCalendarYearData([]), []);
 });
 
-Deno.test("calendar shares all runs in a cross-year overlap week", () => {
+test("calendar shares all runs in a cross-year overlap week", () => {
   const newYearEveRun = run("2021-12-31T00:00:00.000Z", 1);
   const newYearDayRun = run("2022-01-01T00:00:00.000Z", 2);
   const years = buildCalendarYearData([newYearEveRun, newYearDayRun]);
   const previousYearLastWeek = years[0].weeks.at(-1);
   const currentYearFirstWeek = years[1].weeks[0];
 
-  assertEquals(previousYearLastWeek?.week, currentYearFirstWeek.week);
-  assertEquals(previousYearLastWeek?.runs, [newYearEveRun, newYearDayRun]);
-  assertEquals(previousYearLastWeek?.count, 2);
-  assertEquals(currentYearFirstWeek.runs, [newYearEveRun, newYearDayRun]);
-  assertEquals(currentYearFirstWeek.count, 2);
+  deepStrictEqual(previousYearLastWeek?.week, currentYearFirstWeek.week);
+  deepStrictEqual(previousYearLastWeek?.runs, [newYearEveRun, newYearDayRun]);
+  deepStrictEqual(previousYearLastWeek?.count, 2);
+  deepStrictEqual(currentYearFirstWeek.runs, [newYearEveRun, newYearDayRun]);
+  deepStrictEqual(currentYearFirstWeek.count, 2);
 });
 
-Deno.test("calendar credits a New Year run to the same week in both rows", () => {
+test("calendar credits a New Year run to the same week in both rows", () => {
   const boundaryRun = run("2026-01-03T00:00:00.000Z", 2);
   const years = buildCalendarYearData([
     run("2025-01-04T00:00:00.000Z", 1),
@@ -55,37 +56,40 @@ Deno.test("calendar credits a New Year run to the same week in both rows", () =>
   const previousYearLastWeek = years[0].weeks.at(-1);
   const currentYearFirstWeek = years[1].weeks[0];
 
-  assertEquals(previousYearLastWeek?.week, currentYearFirstWeek.week);
-  assertEquals(previousYearLastWeek?.runs, [boundaryRun]);
-  assertEquals(previousYearLastWeek?.count, 1);
-  assertEquals(currentYearFirstWeek.runs, [boundaryRun]);
-  assertEquals(currentYearFirstWeek.count, 1);
+  deepStrictEqual(previousYearLastWeek?.week, currentYearFirstWeek.week);
+  deepStrictEqual(previousYearLastWeek?.runs, [boundaryRun]);
+  deepStrictEqual(previousYearLastWeek?.count, 1);
+  deepStrictEqual(currentYearFirstWeek.runs, [boundaryRun]);
+  deepStrictEqual(currentYearFirstWeek.count, 1);
 });
 
-Deno.test("calendar keeps distinct weeks separate at a Sunday boundary", () => {
+test("calendar keeps distinct weeks separate at a Sunday boundary", () => {
   const previousYearRun = run("2022-12-31T00:00:00.000Z", 1);
   const currentYearRun = run("2023-01-01T00:00:00.000Z", 2);
   const years = buildCalendarYearData([previousYearRun, currentYearRun]);
   const previousYearLastWeek = years[0].weeks.at(-1);
   const currentYearFirstWeek = years[1].weeks[0];
 
-  assertEquals(
+  deepStrictEqual(
     previousYearLastWeek?.week,
     new Date("2022-12-25T00:00:00.000Z"),
   );
-  assertEquals(previousYearLastWeek?.runs, [previousYearRun]);
-  assertEquals(previousYearLastWeek?.count, 1);
-  assertEquals(currentYearFirstWeek.week, new Date("2023-01-01T00:00:00.000Z"));
-  assertEquals(currentYearFirstWeek.runs, [currentYearRun]);
-  assertEquals(currentYearFirstWeek.count, 1);
+  deepStrictEqual(previousYearLastWeek?.runs, [previousYearRun]);
+  deepStrictEqual(previousYearLastWeek?.count, 1);
+  deepStrictEqual(
+    currentYearFirstWeek.week,
+    new Date("2023-01-01T00:00:00.000Z"),
+  );
+  deepStrictEqual(currentYearFirstWeek.runs, [currentYearRun]);
+  deepStrictEqual(currentYearFirstWeek.count, 1);
 });
 
-Deno.test("calendar week structure does not depend on run order", () => {
+test("calendar week structure does not depend on run order", () => {
   const runs = [
     run("2021-01-01T00:00:00.000Z", 1),
     run("2022-06-18T00:00:00.000Z", 2),
     run("2023-12-30T00:00:00.000Z", 3),
   ];
 
-  assertEquals(occupiedWeekKeys(runs), occupiedWeekKeys(runs.toReversed()));
+  deepStrictEqual(occupiedWeekKeys(runs), occupiedWeekKeys(runs.toReversed()));
 });

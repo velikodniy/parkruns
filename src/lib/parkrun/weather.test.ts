@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import {
   clusterDates,
   getWeatherKey,
@@ -18,28 +19,28 @@ const RESPONSE: OpenMeteoResponse = {
   },
 };
 
-Deno.test("getWeatherKey - identifies the 9am sample by location and date", () => {
+test("getWeatherKey - identifies the 9am sample by location and date", () => {
   const coordinates: [number, number] = [51.5, -0.1];
-  assertEquals(
+  deepStrictEqual(
     getWeatherKey(coordinates, "2026-05-09T00:00:00.000Z"),
     "51.5000,-0.1000,2026-05-09,9",
   );
 });
 
-Deno.test("parseWeatherKey - parses valid weather keys", () => {
-  assertEquals(parseWeatherKey("51.5000,-0.1000,2026-05-09,9"), {
+test("parseWeatherKey - parses valid weather keys", () => {
+  deepStrictEqual(parseWeatherKey("51.5000,-0.1000,2026-05-09,9"), {
     latitude: 51.5,
     longitude: -0.1,
     date: "2026-05-09",
     hour: 9,
   });
-  assertEquals(parseWeatherKey("invalid"), null);
+  deepStrictEqual(parseWeatherKey("invalid"), null);
 });
 
-Deno.test("clusterDates - groups nearby dates and separates distant dates", () => {
-  assertEquals(clusterDates([]), []);
-  assertEquals(clusterDates(["2024-01-01"]), [["2024-01-01"]]);
-  assertEquals(
+test("clusterDates - groups nearby dates and separates distant dates", () => {
+  deepStrictEqual(clusterDates([]), []);
+  deepStrictEqual(clusterDates(["2024-01-01"]), [["2024-01-01"]]);
+  deepStrictEqual(
     clusterDates([
       "2024-01-01",
       "2024-01-08",
@@ -54,8 +55,8 @@ Deno.test("clusterDates - groups nearby dates and separates distant dates", () =
   );
 });
 
-Deno.test("weatherByDateAt9am - selects 9am local time", () => {
-  assertEquals(weatherByDateAt9am(RESPONSE).get("2026-05-09"), {
+test("weatherByDateAt9am - selects 9am local time", () => {
+  deepStrictEqual(weatherByDateAt9am(RESPONSE).get("2026-05-09"), {
     temperatureC: 9,
     weatherCode: 3,
     windSpeedMs: 5,
@@ -63,7 +64,7 @@ Deno.test("weatherByDateAt9am - selects 9am local time", () => {
   });
 });
 
-Deno.test("weatherByDateAt9am - skips nullable observations", () => {
+test("weatherByDateAt9am - skips nullable observations", () => {
   const response = OpenMeteoResponseSchema.parse({
     hourly: {
       time: ["2026-05-09T09:00", "2026-05-10T09:00"],
@@ -74,20 +75,25 @@ Deno.test("weatherByDateAt9am - skips nullable observations", () => {
     },
   });
 
-  assertEquals(
+  deepStrictEqual(
     weatherByDateAt9am(response),
-    new Map([["2026-05-09", {
-      temperatureC: 8,
-      weatherCode: 2,
-      windSpeedMs: 4,
-      windDirectionDeg: 180,
-    }]]),
+    new Map([
+      [
+        "2026-05-09",
+        {
+          temperatureC: 8,
+          weatherCode: 2,
+          windSpeedMs: 4,
+          windDirectionDeg: 180,
+        },
+      ],
+    ]),
   );
 });
 
-Deno.test("OpenMeteoResponseSchema rejects mismatched hourly arrays", () => {
+test("OpenMeteoResponseSchema rejects mismatched hourly arrays", () => {
   const response = structuredClone(RESPONSE);
   response.hourly.weather_code.pop();
 
-  assertEquals(OpenMeteoResponseSchema.safeParse(response).success, false);
+  deepStrictEqual(OpenMeteoResponseSchema.safeParse(response).success, false);
 });

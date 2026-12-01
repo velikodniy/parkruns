@@ -9,9 +9,12 @@ interface Props {
 }
 
 /** Range text plus a compact page selector, shared by the runs list views. */
-export function PaginationControls(
-  { rangeText, total, value, onChange }: Props,
-) {
+export function PaginationControls({
+  rangeText,
+  total,
+  value,
+  onChange,
+}: Props) {
   return (
     <Group gap="xs" wrap="nowrap">
       <Text size="xs" c="dimmed" fw={500} style={{ whiteSpace: "nowrap" }}>

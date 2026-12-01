@@ -1,6 +1,6 @@
 import * as d3 from "d3";
 import { useCallback } from "react";
-import type { ChartProps, Run } from "../types.ts";
+import type { ChartProps } from "../types.ts";
 import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import {
   attachTooltipHandlers,
@@ -63,16 +63,17 @@ export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
       for (let i = 0; i < bandPositions.length; i++) {
         const band = bandPositions[i];
         const prevBandY = i > 0 ? bandPositions[i - 1].yPos : 0;
-        const nextBandY = i < bandPositions.length - 1
-          ? bandPositions[i + 1].yPos
-          : innerHeight;
+        const nextBandY =
+          i < bandPositions.length - 1
+            ? bandPositions[i + 1].yPos
+            : innerHeight;
 
         const spaceAbove = band.yPos - prevBandY;
         const spaceBelow = nextBandY - band.yPos;
-        const hitboxTop = band.yPos -
-          Math.min(spaceAbove / 2, minHitboxHeight / 2);
-        const hitboxBottom = band.yPos +
-          Math.min(spaceBelow / 2, minHitboxHeight / 2);
+        const hitboxTop =
+          band.yPos - Math.min(spaceAbove / 2, minHitboxHeight / 2);
+        const hitboxBottom =
+          band.yPos + Math.min(spaceBelow / 2, minHitboxHeight / 2);
         const hitboxHeight = hitboxBottom - hitboxTop;
 
         g.append("line")
@@ -124,30 +125,19 @@ export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
       });
       renderYAxis(g, y, colors, (d) => `${d}%`);
 
-      renderRunLine(
-        g,
-        chartData.runs,
-        x,
-        y,
-        (d) => d.ageGrade,
-        colors.primary,
-      );
+      renderRunLine(g, chartData.runs, x, y, (d) => d.ageGrade, colors.primary);
 
       const points = renderJitteredPoints(g, chartData.runs, x, y, {
         value: (d) => d.ageGrade,
         fill: () => colors.primary,
       });
 
-      attachTooltipHandlers<Run>(
-        points,
-        tooltip,
-        (run) => [
-          { text: run.eventName, bold: true },
-          { text: formatEventDate(run.eventDate) },
-          { text: `Age Grade: ${run.ageGrade.toFixed(1)}%` },
-          { text: `Category: ${run.ageCategory}` },
-        ],
-      );
+      attachTooltipHandlers(points, tooltip, (run) => [
+        { text: run.eventName, bold: true },
+        { text: formatEventDate(run.eventDate) },
+        { text: `Age Grade: ${run.ageGrade.toFixed(1)}%` },
+        { text: `Category: ${run.ageCategory}` },
+      ]);
     },
     [runs],
   );

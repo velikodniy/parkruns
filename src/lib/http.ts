@@ -74,13 +74,14 @@ export async function fetchWithRetry(
     onRetry,
   } = options;
 
-  for (let attempt = 0;; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     init.signal?.throwIfAborted();
     try {
       const timeout = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
-      const signal = timeout && init.signal
-        ? AbortSignal.any([init.signal, timeout])
-        : timeout ?? init.signal;
+      const signal =
+        timeout && init.signal
+          ? AbortSignal.any([init.signal, timeout])
+          : (timeout ?? init.signal);
       const response = await fetchImpl(input, { ...init, signal });
 
       if (isRetryableStatus(response.status) && attempt < retries) {

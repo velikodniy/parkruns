@@ -1,7 +1,7 @@
 import { useCallback, useId, useState } from "react";
 import { SegmentedControl } from "@mantine/core";
 import * as d3 from "d3";
-import type { ChartProps, Run } from "../types.ts";
+import type { ChartProps } from "../types.ts";
 import { formatPace, formatTime } from "../format.ts";
 import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import {
@@ -40,9 +40,11 @@ type Metric = "time" | "pace";
 const TIME_MARGIN = { top: 36, right: 36, bottom: 40, left: 45 };
 const PACE_MARGIN = { top: 36, right: 52, bottom: 40, left: 58 };
 
-export function FinishTimeChart(
-  { runs, width = 600, height = 300 }: ChartProps,
-) {
+export function FinishTimeChart({
+  runs,
+  width = 600,
+  height = 300,
+}: ChartProps) {
   const [metric, setMetric] = useState<Metric>("time");
   const plotClipId = `finish-time-plot-${useId().replaceAll(":", "")}`;
   // The finish-time and pace lines are the same curve (every parkrun is 5km),
@@ -59,10 +61,7 @@ export function FinishTimeChart(
 
       const x = createTimeXScale(visibleRuns, innerWidth);
 
-      const y = d3
-        .scaleLinear()
-        .domain(domain)
-        .range([innerHeight, 0]);
+      const y = d3.scaleLinear().domain(domain).range([innerHeight, 0]);
 
       renderXAxis(g, x, innerHeight, innerWidth, colors, {
         tickFormat: d3.utcFormat("%b '%y"),
@@ -92,12 +91,13 @@ export function FinishTimeChart(
         const medianLine = d3
           .line<number>()
           .x((_: number, i: number) =>
-            x(eventDateToDate(visibleRuns[i].eventDate))
+            x(eventDateToDate(visibleRuns[i].eventDate)),
           )
           .y((d: number) => y(d))
           .curve(d3.curveMonotoneX);
 
-        plot.append("path")
+        plot
+          .append("path")
           .datum(rollingMedian)
           .attr("fill", "none")
           .attr("stroke", colors.warning)
@@ -184,37 +184,29 @@ export function FinishTimeChart(
         .style("pointer-events", "stroke")
         .style("cursor", "pointer");
 
-      attachTooltipHandlers<TopFinish>(
-        medalHitAreas,
-        tooltip,
-        (finish) => [
-          {
-            text: `${MEDAL_GLYPHS[finish.rank - 1]} ${
-              MEDAL_ORDINALS[finish.rank - 1]
-            } best`,
-            bold: true,
-          },
-          { text: finish.run.eventName },
-          { text: formatEventDate(finish.run.eventDate) },
-          { text: `Time: ${formatTime(finish.finishTimeSeconds)}` },
-          { text: `Pace: ${formatPace(finish.finishTimeSeconds)}` },
-        ],
-      );
+      attachTooltipHandlers(medalHitAreas, tooltip, (finish) => [
+        {
+          text: `${MEDAL_GLYPHS[finish.rank - 1]} ${
+            MEDAL_ORDINALS[finish.rank - 1]
+          } best`,
+          bold: true,
+        },
+        { text: finish.run.eventName },
+        { text: formatEventDate(finish.run.eventDate) },
+        { text: `Time: ${formatTime(finish.finishTimeSeconds)}` },
+        { text: `Pace: ${formatPace(finish.finishTimeSeconds)}` },
+      ]);
 
-      attachTooltipHandlers<Run>(
-        points,
-        tooltip,
-        (run) => [
-          { text: run.eventName, bold: true },
-          { text: formatEventDate(run.eventDate) },
-          {
-            text: `Time: ${formatTime(run.finishTimeSeconds)}${
-              run.wasPb ? " (PB!)" : ""
-            }`,
-          },
-          { text: `Pace: ${formatPace(run.finishTimeSeconds)}` },
-        ],
-      );
+      attachTooltipHandlers(points, tooltip, (run) => [
+        { text: run.eventName, bold: true },
+        { text: formatEventDate(run.eventDate) },
+        {
+          text: `Time: ${formatTime(run.finishTimeSeconds)}${
+            run.wasPb ? " (PB!)" : ""
+          }`,
+        },
+        { text: `Pace: ${formatPace(run.finishTimeSeconds)}` },
+      ]);
     },
     [runs, formatMetric, plotClipId],
   );

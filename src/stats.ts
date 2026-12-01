@@ -2,15 +2,11 @@ import type { Run } from "./types.ts";
 import { eventDateToDate } from "./event-date.ts";
 
 export function sortRunsByDateAsc(runs: Run[]): Run[] {
-  return [...runs].sort(
-    (a, b) => a.eventDate.localeCompare(b.eventDate),
-  );
+  return [...runs].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 }
 
 export function sortRunsByDateDesc(runs: Run[]): Run[] {
-  return [...runs].sort(
-    (a, b) => b.eventDate.localeCompare(a.eventDate),
-  );
+  return [...runs].sort((a, b) => b.eventDate.localeCompare(a.eventDate));
 }
 
 const RUN_MILESTONES = [25, 50, 100, 250, 500, 1_000, 2_500, 5_000];

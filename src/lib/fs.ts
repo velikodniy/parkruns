@@ -1,10 +1,5 @@
-/** Directory portion of a POSIX path (the app runs on macOS/Linux). */
-function dirname(path: string): string {
-  const slash = path.lastIndexOf("/");
-  if (slash === -1) return ".";
-  if (slash === 0) return "/";
-  return path.slice(0, slash);
-}
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 /**
  * Writes text to `path` atomically: write a sibling temp file, then rename it
@@ -17,14 +12,14 @@ export async function writeTextFileAtomic(
   path: string,
   data: string,
 ): Promise<void> {
-  await Deno.mkdir(dirname(path), { recursive: true });
+  await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.${crypto.randomUUID()}.tmp`;
   try {
-    await Deno.writeTextFile(tmp, data);
-    await Deno.rename(tmp, path);
+    await writeFile(tmp, data, "utf8");
+    await rename(tmp, path);
   } catch (error) {
-    // Best-effort cleanup so a failed write never leaves a stray temp file.
-    await Deno.remove(tmp).catch(() => {});
+    // Do not hide the original error if cleanup also fails.
+    await rm(tmp).catch(() => {});
     throw error;
   }
 }

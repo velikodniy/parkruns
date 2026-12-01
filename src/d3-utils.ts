@@ -40,7 +40,7 @@ export function createTimeXScale(
 
 export interface XAxisOptions {
   /** Custom tick formatter */
-  tickFormat?: (d: Date | d3.NumberValue) => string;
+  tickFormat?: (d: Date) => string;
   /** Padding between tick and label (default: 8) */
   tickPadding?: number;
   /** Target pixel spacing per tick (default: 80) */
@@ -49,7 +49,7 @@ export interface XAxisOptions {
 
 export function renderXAxis(
   g: d3.Selection<SVGGElement, unknown, null, undefined>,
-  scale: d3.AxisScale<Date | d3.NumberValue>,
+  scale: d3.AxisScale<Date>,
   innerHeight: number,
   innerWidth: number,
   colors: ChartColors,
@@ -63,7 +63,7 @@ export function renderXAxis(
 
   const axis = d3.axisBottom(scale).ticks(tickCount).tickPadding(tickPadding);
   if (tickFormat) {
-    axis.tickFormat(tickFormat as (d: d3.NumberValue) => string);
+    axis.tickFormat(tickFormat);
   }
 
   g.append("g")
@@ -208,20 +208,26 @@ export type TooltipSelection = d3.Selection<
  * Removes the need for `d: unknown` and type assertions in chart code.
  *
  * @example
- * attachTooltipHandlers<Run>(
- *   g.selectAll(".point"),
+ * attachTooltipHandlers(
+ *   g.selectAll<SVGCircleElement, Run>(".point"),
  *   tooltip,
  *   (run) => [{ text: run.eventName, bold: true }]
  * );
  */
-export function attachTooltipHandlers<Datum>(
-  selection: d3.Selection<d3.BaseType, Datum, d3.BaseType, unknown>,
+export function attachTooltipHandlers<
+  Element extends SVGElement,
+  Datum,
+  Parent extends d3.BaseType,
+  ParentDatum,
+>(
+  selection: d3.Selection<Element, Datum, Parent, ParentDatum>,
   tooltip: TooltipSelection,
   contentFn: (d: Datum) => TooltipContent,
 ): void {
   selection
-    .on("mouseover", (event: MouseEvent, d: Datum) => {
-      showTooltip(tooltip, event, contentFn(d));
+    .on("mouseover", (event, d) => {
+      // D3's event map cannot resolve "mouseover" for a generic SVG subtype.
+      showTooltip(tooltip, event as MouseEvent, contentFn(d));
     })
     .on("mouseout", () => hideTooltip(tooltip));
 }

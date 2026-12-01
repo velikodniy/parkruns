@@ -58,10 +58,7 @@ function WeatherIcon({ code }: { code: number }) {
 function WindArrow({ degrees }: { degrees: number }) {
   const size = 12;
   return (
-    <IconArrowUp
-      size={size}
-      style={{ transform: `rotate(${degrees}deg)` }}
-    />
+    <IconArrowUp size={size} style={{ transform: `rotate(${degrees}deg)` }} />
   );
 }
 
@@ -81,11 +78,15 @@ export function WeatherBadge({ weather, compact = false }: WeatherBadgeProps) {
       <Group gap={6} wrap="nowrap">
         <Group gap={4} wrap="nowrap">
           <WeatherIcon code={weather.weatherCode} />
-          <Text size="xs" c="dimmed">{temp}°</Text>
+          <Text size="xs" c="dimmed">
+            {temp}°
+          </Text>
         </Group>
         <Group gap={4} wrap="nowrap">
           <WindArrow degrees={weather.windDirectionDeg} />
-          <Text size="xs" c="dimmed">{wind}</Text>
+          <Text size="xs" c="dimmed">
+            {wind}
+          </Text>
         </Group>
       </Group>
     );
@@ -95,11 +96,15 @@ export function WeatherBadge({ weather, compact = false }: WeatherBadgeProps) {
     <Box>
       <Group gap={4} wrap="nowrap">
         <WeatherIcon code={weather.weatherCode} />
-        <Text size="xs" c="dimmed">{temp}°C</Text>
+        <Text size="xs" c="dimmed">
+          {temp}°C
+        </Text>
       </Group>
       <Group gap={4} wrap="nowrap">
         <WindArrow degrees={weather.windDirectionDeg} />
-        <Text size="xs" c="dimmed">{wind} m/s</Text>
+        <Text size="xs" c="dimmed">
+          {wind} m/s
+        </Text>
       </Group>
     </Box>
   );

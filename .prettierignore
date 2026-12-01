@@ -1,0 +1,6 @@
+package-lock.json
+# Preserve the static 404 page copied as-is to dist/.
+public/404.html
+# Leave the deployed scheduler and its configuration unchanged.
+worker/index.ts
+worker/wrangler.jsonc

@@ -9,9 +9,10 @@ const USER_AGENT = "parkrun-dashboard/1.0";
 // https://operations.osmfoundation.org/policies/nominatim/
 export const NOMINATIM_REQUEST_INTERVAL_MS = 15_000;
 
-const ResolvedRegionSchema = z.string().min(1).refine((value) =>
-  value !== "gb"
-);
+const ResolvedRegionSchema = z
+  .string()
+  .min(1)
+  .refine((value) => value !== "gb");
 
 const cache = new JsonCache<string>("regions.json", {
   schema: ResolvedRegionSchema,
@@ -22,17 +23,20 @@ export async function fetchRegion(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
   const [latitude, longitude] = coordinates;
-  const url =
-    `${NOMINATIM_URL}?format=json&lat=${latitude}&lon=${longitude}&zoom=5`;
+  const url = `${NOMINATIM_URL}?format=json&lat=${latitude}&lon=${longitude}&zoom=5`;
 
   try {
-    const resp = await fetchWithRetry(url, {
-      headers: { "User-Agent": USER_AGENT },
-    }, {
-      // The outer loop controls the Nominatim request interval.
-      retries: 0,
-      fetchImpl,
-    });
+    const resp = await fetchWithRetry(
+      url,
+      {
+        headers: { "User-Agent": USER_AGENT },
+      },
+      {
+        // The outer loop controls the Nominatim request interval.
+        retries: 0,
+        fetchImpl,
+      },
+    );
     if (!resp.ok) {
       console.error(
         `Nominatim error: ${resp.status} for ${latitude},${longitude}`,

@@ -1,12 +1,11 @@
 import type { Run } from "../../types.ts";
 import type { LatLng } from "./types.ts";
 
-export type EventContextInput =
-  & Pick<
-    Run,
-    "eventId" | "eventEdition" | "eventName"
-  >
-  & Partial<Pick<Run, "eventDate">>;
+export type EventContextInput = Pick<
+  Run,
+  "eventId" | "eventEdition" | "eventName"
+> &
+  Partial<Pick<Run, "eventDate">>;
 
 export interface EventContext {
   coordinates: LatLng | null;

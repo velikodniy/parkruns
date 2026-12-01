@@ -45,7 +45,8 @@ export function FinishTimeDistribution({
       g.append("g")
         .attr("transform", `translate(0,${innerHeight})`)
         .call(
-          d3.axisBottom(x)
+          d3
+            .axisBottom(x)
             .tickValues(tickValues)
             .tickFormat((d: string) => {
               const [year, month] = d.split("-");
@@ -100,9 +101,8 @@ export function FinishTimeDistribution({
         .attr("x", narrowOffset)
         .attr("y", (d: MonthlyFinishTimeData) => y(d.q3))
         .attr("width", narrowWidth)
-        .attr(
-          "height",
-          (d: MonthlyFinishTimeData) => Math.abs(y(d.q1) - y(d.q3)),
+        .attr("height", (d: MonthlyFinishTimeData) =>
+          Math.abs(y(d.q1) - y(d.q3)),
         )
         .attr("fill", colors.box)
         .attr("opacity", 0.8)
@@ -120,28 +120,19 @@ export function FinishTimeDistribution({
         .attr("stroke", colors.text)
         .attr("stroke-width", 2);
 
-      attachTooltipHandlers<MonthlyFinishTimeData>(
-        rects,
-        tooltip,
-        (d) => [
-          { text: d.month, bold: true },
-          { text: `Runs: ${d.count}` },
-          { text: `Best: ${formatTime(d.min)}` },
-          { text: `Q1: ${formatTime(d.q1)}` },
-          { text: `Median: ${formatTime(d.median)}` },
-          { text: `Q3: ${formatTime(d.q3)}` },
-          { text: `Worst: ${formatTime(d.max)}` },
-        ],
-      );
+      attachTooltipHandlers(rects, tooltip, (d) => [
+        { text: d.month, bold: true },
+        { text: `Runs: ${d.count}` },
+        { text: `Best: ${formatTime(d.min)}` },
+        { text: `Q1: ${formatTime(d.q1)}` },
+        { text: `Median: ${formatTime(d.median)}` },
+        { text: `Q3: ${formatTime(d.q3)}` },
+        { text: `Worst: ${formatTime(d.max)}` },
+      ]);
     },
     [runs],
   );
-  const svgRef = useD3Chart(
-    renderChart,
-    width,
-    height,
-    DISTRIBUTION_MARGIN,
-  );
+  const svgRef = useD3Chart(renderChart, width, height, DISTRIBUTION_MARGIN);
 
   return (
     <svg

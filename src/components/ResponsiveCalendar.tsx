@@ -11,10 +11,7 @@ export function ResponsiveCalendar({ runs }: Props) {
   const { ref, width } = useElementSize();
 
   return (
-    <Box
-      ref={ref}
-      style={{ width: "100%", overflowX: "auto" }}
-    >
+    <Box ref={ref} style={{ width: "100%", overflowX: "auto" }}>
       {width > 0 && <ConsistencyCalendar runs={runs} width={width} />}
     </Box>
   );

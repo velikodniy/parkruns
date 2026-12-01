@@ -70,8 +70,9 @@ export function EventsMap({ runs, height = 400 }: EventsMapProps) {
   }
 
   // Default center (will be overridden by FitBounds)
-  const defaultCenter: [number, number] = events[0]?.coordinates ??
-    [51.5, -0.1];
+  const defaultCenter: [number, number] = events[0]?.coordinates ?? [
+    51.5, -0.1,
+  ];
 
   return (
     <MapContainer

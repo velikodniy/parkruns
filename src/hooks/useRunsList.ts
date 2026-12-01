@@ -33,18 +33,16 @@ export function useRunsList(runs: Run[], pageSize = 10): UseRunsListResult {
         const globalIndex = pageStart + index;
         return {
           run,
-          previousRun: globalIndex < runs.length - 1
-            ? runs[globalIndex + 1]
-            : null,
+          previousRun:
+            globalIndex < runs.length - 1 ? runs[globalIndex + 1] : null,
         };
       }),
     [runs, pageStart, pageSize],
   );
 
   const endIdx = Math.min(pagination.active * pageSize, runs.length);
-  const rangeText = runs.length > 0
-    ? `${pageStart + 1}–${endIdx} of ${runs.length}`
-    : "0 runs";
+  const rangeText =
+    runs.length > 0 ? `${pageStart + 1}–${endIdx} of ${runs.length}` : "0 runs";
 
   return { items, pagination, totalPages, rangeText };
 }

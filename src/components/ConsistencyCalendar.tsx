@@ -37,8 +37,8 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
   );
 
   const actualCols = Math.min(colsPerRow, totalWeeks);
-  const minSvgWidth = leftMargin + actualCols * (cellSize + cellGap) +
-    extraPadding;
+  const minSvgWidth =
+    leftMargin + actualCols * (cellSize + cellGap) + extraPadding;
   const svgWidth = Math.max(width, minSvgWidth);
 
   useEffect(() => {
@@ -65,10 +65,11 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
       .range(["#69db7c", "#40c057", "#2f9e44"])
       .clamp(true);
 
-    const firstRunWeek = calendarYears
-      .flatMap(({ weeks }) => weeks)
-      .find(({ count }) => count > 0)
-      ?.week.getTime() ?? 0;
+    const firstRunWeek =
+      calendarYears
+        .flatMap(({ weeks }) => weeks)
+        .find(({ count }) => count > 0)
+        ?.week.getTime() ?? 0;
     const currentWeek = d3.utcSunday.floor(new Date()).getTime();
 
     const refYear = maxYear;
@@ -140,21 +141,17 @@ export function ConsistencyCalendar({ runs, width = 900 }: Props) {
           rect
             .on("mouseover", (event: MouseEvent) => {
               const weekEnd = d3.utcDay.offset(wd.week, 6);
-              const dateRange = `${d3.utcFormat("%b %d")(wd.week)} — ${
-                d3.utcFormat(
-                  "%b %d",
-                )(weekEnd)
-              }`;
+              const dateRange = `${d3.utcFormat("%b %d")(wd.week)} — ${d3.utcFormat(
+                "%b %d",
+              )(weekEnd)}`;
               const runLines = wd.runs.map((r: Run) => {
                 const date = d3.utcFormat("%b %d")(
                   eventDateToDate(r.eventDate),
                 );
                 return {
-                  text: `${date}: ${r.eventName} ${
-                    formatTime(
-                      r.finishTimeSeconds,
-                    )
-                  }`,
+                  text: `${date}: ${r.eventName} ${formatTime(
+                    r.finishTimeSeconds,
+                  )}`,
                 };
               });
               showTooltip(tooltip, event, [

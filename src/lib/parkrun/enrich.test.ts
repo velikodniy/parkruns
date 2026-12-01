@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { deepStrictEqual } from "node:assert/strict";
+import { test } from "node:test";
 import type { Run, Weather } from "../../types.ts";
 import type { ContextualRun, EventContext } from "./event-context.ts";
 import { type EnrichmentData, enrichRuns } from "./enrich.ts";
@@ -56,15 +57,12 @@ function emptyData(): EnrichmentData {
   return { weather: new Map(), regions: new Map() };
 }
 
-Deno.test("enrichRuns - attaches weather and normalized event metadata", () => {
+test("enrichRuns - attaches weather and normalized event metadata", () => {
   const contextual = contextualRun();
   const data: EnrichmentData = {
     weather: new Map([
       [
-        getWeatherKey(
-          contextual.event.coordinates!,
-          contextual.run.eventDate,
-        ),
+        getWeatherKey(contextual.event.coordinates!, contextual.run.eventDate),
         SAMPLE_WEATHER,
       ],
     ]),
@@ -73,53 +71,54 @@ Deno.test("enrichRuns - attaches weather and normalized event metadata", () => {
 
   const [enriched] = enrichRuns([contextual], data);
 
-  assertEquals(enriched.weather, SAMPLE_WEATHER);
-  assertEquals(enriched.countryISO, "fr");
-  assertEquals(enriched.eventName, "Brighton");
-  assertEquals(enriched.eventUrl, "https://parkrun.org.uk/brighton/");
-  assertEquals(
+  deepStrictEqual(enriched.weather, SAMPLE_WEATHER);
+  deepStrictEqual(enriched.countryISO, "fr");
+  deepStrictEqual(enriched.eventName, "Brighton");
+  deepStrictEqual(enriched.eventUrl, "https://parkrun.org.uk/brighton/");
+  deepStrictEqual(
     enriched.resultsUrl,
     "https://parkrun.org.uk/brighton/results/100/",
   );
-  assertEquals(enriched.coordinates, [50.8, -0.1]);
+  deepStrictEqual(enriched.coordinates, [50.8, -0.1]);
 });
 
-Deno.test("enrichRuns - refines a GB country to its region", () => {
+test("enrichRuns - refines a GB country to its region", () => {
   const contextual = contextualRun({}, { countryISO: "gb" });
   const data: EnrichmentData = {
     weather: new Map(),
-    regions: new Map([
-      [getRegionKey(contextual.event.coordinates!), "gb-sct"],
-    ]),
+    regions: new Map([[getRegionKey(contextual.event.coordinates!), "gb-sct"]]),
   };
 
   const [enriched] = enrichRuns([contextual], data);
 
-  assertEquals(enriched.countryISO, "gb-sct");
+  deepStrictEqual(enriched.countryISO, "gb-sct");
 });
 
-Deno.test("enrichRuns - keeps 'gb' when no region match exists", () => {
+test("enrichRuns - keeps 'gb' when no region match exists", () => {
   const [enriched] = enrichRuns(
     [contextualRun({}, { countryISO: "gb" })],
     emptyData(),
   );
-  assertEquals(enriched.countryISO, "gb");
+  deepStrictEqual(enriched.countryISO, "gb");
 });
 
-Deno.test("enrichRuns - leaves weather null when coordinates are missing", () => {
+test("enrichRuns - leaves weather null when coordinates are missing", () => {
   const [enriched] = enrichRuns(
     [
-      contextualRun({}, {
-        coordinates: null,
-      }),
+      contextualRun(
+        {},
+        {
+          coordinates: null,
+        },
+      ),
     ],
     emptyData(),
   );
-  assertEquals(enriched.weather, null);
-  assertEquals(enriched.coordinates, null);
+  deepStrictEqual(enriched.weather, null);
+  deepStrictEqual(enriched.coordinates, null);
 });
 
-Deno.test("enrichRuns - leaves weather null when the lookup is missing", () => {
+test("enrichRuns - leaves weather null when the lookup is missing", () => {
   const [enriched] = enrichRuns([contextualRun()], emptyData());
-  assertEquals(enriched.weather, null);
+  deepStrictEqual(enriched.weather, null);
 });
