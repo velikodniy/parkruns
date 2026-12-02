@@ -10,6 +10,7 @@ import {
 } from "../chart-data.ts";
 
 const DISTRIBUTION_MARGIN = { top: 20, right: 30, bottom: 60, left: 50 };
+const MIN_BOX_HOVER_HEIGHT = 12;
 
 export function FinishTimeDistribution({
   runs,
@@ -96,7 +97,7 @@ export function FinishTimeDistribution({
         .attr("stroke-width", 1);
 
       // IQR Box (q1 to q3)
-      const rects = boxes
+      boxes
         .append("rect")
         .attr("x", narrowOffset)
         .attr("y", (d: MonthlyFinishTimeData) => y(d.q3))
@@ -107,8 +108,7 @@ export function FinishTimeDistribution({
         .attr("fill", colors.box)
         .attr("opacity", 0.8)
         .attr("stroke", colors.boxStroke)
-        .attr("stroke-width", 1)
-        .style("cursor", "pointer");
+        .attr("stroke-width", 1);
 
       // Median line
       boxes
@@ -120,7 +120,22 @@ export function FinishTimeDistribution({
         .attr("stroke", colors.text)
         .attr("stroke-width", 2);
 
-      attachTooltipHandlers(rects, tooltip, (d) => [
+      // A flat IQR still needs a hover target. Put it above the median line
+      // so the tooltip also works when the pointer is directly on the line.
+      const hitAreas = boxes
+        .append("rect")
+        .attr("y", (d) => {
+          const top = y(d.q3);
+          return Math.min(top, (top + y(d.q1) - MIN_BOX_HOVER_HEIGHT) / 2);
+        })
+        .attr("width", boxWidth)
+        .attr("height", (d) =>
+          Math.max(y(d.q1) - y(d.q3), MIN_BOX_HOVER_HEIGHT),
+        )
+        .attr("fill", "transparent")
+        .style("cursor", "pointer");
+
+      attachTooltipHandlers(hitAreas, tooltip, (d) => [
         { text: d.month, bold: true },
         { text: `Runs: ${d.count}` },
         { text: `Best: ${formatTime(d.min)}` },
