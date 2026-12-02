@@ -306,16 +306,13 @@ async function getRunStats(
   accessToken: AccessToken,
   athleteId: number,
 ): Promise<Map<string, number>> {
-  const json = await apiRequest(
-    `/v1/athletes/${athleteId}/runs`,
-    RUN_STATS_RESPONSE_ERROR,
-    {
-      params: {
-        access_token: accessToken,
-        scope: "app",
-      },
+  const json = await apiRequest("/v1/runs", RUN_STATS_RESPONSE_ERROR, {
+    params: {
+      athleteId: athleteId.toString(),
+      access_token: accessToken,
+      scope: "app",
     },
-  );
+  });
 
   return parseRunStatsResponse(json);
 }

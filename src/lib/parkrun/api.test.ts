@@ -133,7 +133,10 @@ async function withRunsApi(
   const offsets: number[] = [];
   globalThis.fetch = (input) => {
     const url = new URL(String(input));
-    if (url.pathname.endsWith("/runs")) {
+    if (
+      url.pathname === "/v1/runs" &&
+      url.searchParams.get("athleteId") === "1"
+    ) {
       return Promise.resolve(
         Response.json({
           data: {
@@ -145,6 +148,9 @@ async function withRunsApi(
           },
         }),
       );
+    }
+    if (url.pathname !== "/v1/results") {
+      return Promise.resolve(new Response(null, { status: 404 }));
     }
     const offset = Number(url.searchParams.get("offset"));
     offsets.push(offset);

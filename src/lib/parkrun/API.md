@@ -43,7 +43,7 @@ hours).
 | :------------------ | :----------------------------- | :----------------------------------------- |
 | **Athlete Results** | `GET /v1/results`              | All run results for an athlete             |
 | **Athlete Profile** | `GET /v1/athletes/{id}`        | Basic profile info (includes PII)          |
-| **Athlete Runs**    | `GET /v1/athletes/{id}/runs`   | Lightweight run summary with stats         |
+| **Athlete Runs**    | `GET /v1/runs?athleteId={id}`  | Lightweight run summary with stats         |
 | **Athlete Clubs**   | `GET /v1/athletes/{id}/clubs`  | Clubs associated with the athlete          |
 | **Events List**     | `GET /v1/events`               | Directory of all parkrun venues            |
 | **Event Details**   | `GET /v1/events/{num}`         | Detailed info for a specific venue         |
