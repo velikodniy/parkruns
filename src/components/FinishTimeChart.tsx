@@ -13,11 +13,10 @@ import {
   renderYAxis,
 } from "../d3-utils.ts";
 import type { TopFinish } from "../stats.ts";
-import { runKey } from "./run-utils.ts";
 import { eventDateToDate, formatEventDate } from "../event-date.ts";
 import {
-  buildFinishTimeChartData,
   FINISH_TIME_RUN_LIMIT,
+  type FinishTimeChartData,
 } from "../chart-data.ts";
 // Minimum vertical spacing between right-end time labels when best times cluster.
 const MEDAL_LABEL_MIN_GAP = 12;
@@ -41,10 +40,10 @@ const TIME_MARGIN = { top: 36, right: 36, bottom: 40, left: 45 };
 const PACE_MARGIN = { top: 36, right: 52, bottom: 40, left: 58 };
 
 export function FinishTimeChart({
-  runs,
+  data,
   width = 600,
   height = 300,
-}: ChartProps) {
+}: ChartProps<FinishTimeChartData>) {
   const [metric, setMetric] = useState<Metric>("time");
   const plotClipId = `finish-time-plot-${useId().replaceAll(":", "")}`;
   // The finish-time and pace lines are the same curve (every parkrun is 5km),
@@ -54,8 +53,8 @@ export function FinishTimeChart({
   const renderChart = useCallback<ChartRenderer>(
     ({ svg, g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
-      const { visibleRuns, topFinishes, domain, rollingMedian } =
-        buildFinishTimeChartData(runs);
+      const { visibleRuns, topFinishes, medalRanks, domain, rollingMedian } =
+        data;
       const medalColor = (rank: number) =>
         [colors.medal.gold, colors.medal.silver, colors.medal.bronze][rank - 1];
 
@@ -132,7 +131,7 @@ export function FinishTimeChart({
       // keep them legible when the lines nearly coincide.
       const labelLayout: MedalLabel[] = topFinishes
         .map((finish) => ({ finish, labelY: y(finish.finishTimeSeconds) }))
-        .sort((a, b) => a.labelY - b.labelY);
+        .reverse();
       for (let i = 1; i < labelLayout.length; i++) {
         const minY = labelLayout[i - 1].labelY + MEDAL_LABEL_MIN_GAP;
         if (labelLayout[i].labelY < minY) labelLayout[i].labelY = minY;
@@ -180,18 +179,11 @@ export function FinishTimeChart({
         { text: `Pace: ${formatPace(finish.finishTimeSeconds)}` },
       ]);
 
-      // Colour the dots for the all-time best finishes to match their medal
-      // lines (keyed by run so only the actual best runs light up, not every
-      // run that happens to share a best time).
-      const medalRankByRun = new Map(
-        topFinishes.map((f) => [runKey(f.run), f.rank]),
-      );
-
       const points = renderJitteredPoints(plot, visibleRuns, x, y, {
         value: (d) => d.finishTimeSeconds,
-        radius: (d) => (medalRankByRun.has(runKey(d)) || d.wasPb ? 6 : 3),
+        radius: (d) => (medalRanks.has(d) || d.wasPb ? 6 : 3),
         fill: (d) => {
-          const rank = medalRankByRun.get(runKey(d));
+          const rank = medalRanks.get(d);
           if (rank) return medalColor(rank);
           return d.wasPb ? colors.success : colors.primary;
         },
@@ -208,7 +200,7 @@ export function FinishTimeChart({
         { text: `Pace: ${formatPace(run.finishTimeSeconds)}` },
       ]);
     },
-    [runs, formatMetric, plotClipId],
+    [data, formatMetric, plotClipId],
   );
   const svgRef = useD3Chart(
     renderChart,

@@ -1,11 +1,12 @@
 import { Stack } from "@mantine/core";
 import { RunCard } from "./RunCard.tsx";
 import type { RunsListItem } from "../hooks/useRunsList.ts";
+import type { Run } from "../types.ts";
 import { runKey } from "./run-utils.ts";
 
 interface Props {
   items: RunsListItem[];
-  medalRanks: ReadonlyMap<string, number>;
+  medalRanks: ReadonlyMap<Run, number>;
 }
 
 export function RunsCardList({ items, medalRanks }: Props) {
@@ -15,7 +16,7 @@ export function RunsCardList({ items, medalRanks }: Props) {
         <RunCard
           key={runKey(run)}
           run={run}
-          medalRank={medalRanks.get(runKey(run))}
+          medalRank={medalRanks.get(run)}
           previousAgeGrade={previousRun?.ageGrade ?? null}
         />
       ))}

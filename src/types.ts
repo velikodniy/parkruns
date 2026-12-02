@@ -51,9 +51,9 @@ export const ProfileSchema = z.object({
   runs: z.array(RunSchema),
 });
 
-/** Props shared by all chart components */
-export interface ChartProps {
-  runs: Run[];
+/** Props shared by the D3 charts. */
+export interface ChartProps<Data> {
+  data: Data;
   width?: number;
   height?: number;
 }

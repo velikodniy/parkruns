@@ -1,11 +1,10 @@
 import * as d3 from "d3";
 import { eventMonthKey } from "./event-date.ts";
-import { getTopFinishes, sortRunsByDateAsc, type TopFinish } from "./stats.ts";
+import type { RunHistory, TopFinish } from "./stats.ts";
 import type { Run } from "./types.ts";
 
 const AXIS_GAP_SECONDS = 15;
 const MAX_TIME_SECONDS = 3600;
-const MEDAL_COUNT = 3;
 
 export const FINISH_TIME_RUN_LIMIT = 25;
 
@@ -14,28 +13,21 @@ export interface AgeGradeChartData {
   domain: [number, number];
 }
 
-export function getAgeGradeDomain(runs: Run[]): [number, number] {
+function getAgeGradeDomain(runs: Run[]): [number, number] {
   const minimum = Math.min(40, d3.min(runs, (run: Run) => run.ageGrade) ?? 40);
   const maximum = d3.max(runs, (run: Run) => run.ageGrade) ?? 100;
   return [minimum - 5, maximum > 100 ? maximum + 5 : 100];
 }
 
-export function buildAgeGradeChartData(runs: Run[]): AgeGradeChartData {
-  const sortedRuns = sortRunsByDateAsc(runs);
-  return {
-    runs: sortedRuns,
-    domain: getAgeGradeDomain(sortedRuns),
-  };
-}
-
 export interface FinishTimeChartData {
   visibleRuns: Run[];
   topFinishes: TopFinish[];
+  medalRanks: ReadonlyMap<Run, number>;
   domain: [number, number];
   rollingMedian: number[] | null;
 }
 
-export function getFinishTimeDomain(
+function getFinishTimeDomain(
   visibleRuns: Run[],
   topFinishes: TopFinish[],
 ): [number, number] {
@@ -56,9 +48,12 @@ export function getFinishTimeDomain(
   ];
 }
 
-export function buildFinishTimeChartData(runs: Run[]): FinishTimeChartData {
-  const visibleRuns = sortRunsByDateAsc(runs).slice(-FINISH_TIME_RUN_LIMIT);
-  const topFinishes = getTopFinishes(runs, MEDAL_COUNT);
+function buildFinishTimeChartData({
+  oldestFirst,
+  topFinishes,
+  medalRanks,
+}: RunHistory): FinishTimeChartData {
+  const visibleRuns = oldestFirst.slice(-FINISH_TIME_RUN_LIMIT);
   const windowSize = Math.min(7, Math.floor(visibleRuns.length / 3));
   const rollingMedian =
     windowSize > 1
@@ -76,12 +71,13 @@ export function buildFinishTimeChartData(runs: Run[]): FinishTimeChartData {
   return {
     visibleRuns,
     topFinishes,
+    medalRanks,
     domain: getFinishTimeDomain(visibleRuns, topFinishes),
     rollingMedian,
   };
 }
 
-export interface FinishTimeSummary {
+interface FinishTimeSummary {
   min: number;
   q1: number;
   median: number;
@@ -94,37 +90,51 @@ export interface MonthlyFinishTimeData extends FinishTimeSummary {
   month: string;
 }
 
-export function summarizeFinishTimes(
-  times: number[],
-): FinishTimeSummary | null {
-  if (times.length === 0) return null;
+export interface MonthlyFinishTimeChartData {
+  months: MonthlyFinishTimeData[];
+  domain: [number, number];
+}
 
-  const sortedTimes = [...times].sort(d3.ascending);
+function summarizeFinishTimes(times: number[]): FinishTimeSummary {
+  times.sort(d3.ascending);
   return {
-    min: sortedTimes[0],
-    q1: Math.round(d3.quantileSorted(sortedTimes, 0.25)!),
-    median: Math.round(d3.quantileSorted(sortedTimes, 0.5)!),
-    q3: Math.round(d3.quantileSorted(sortedTimes, 0.75)!),
-    max: sortedTimes[sortedTimes.length - 1],
-    count: sortedTimes.length,
+    min: times[0],
+    q1: Math.round(d3.quantileSorted(times, 0.25)!),
+    median: Math.round(d3.quantileSorted(times, 0.5)!),
+    q3: Math.round(d3.quantileSorted(times, 0.75)!),
+    max: times[times.length - 1],
+    count: times.length,
   };
 }
 
-export function buildMonthlyFinishTimeData(
-  runs: Run[],
-): MonthlyFinishTimeData[] {
+function buildMonthlyFinishTimeData(
+  oldestFirst: Run[],
+): MonthlyFinishTimeChartData {
   const timesByMonth = new Map<string, number[]>();
-  for (const run of runs) {
+  for (const run of oldestFirst) {
     const month = eventMonthKey(run.eventDate);
     const times = timesByMonth.get(month) ?? [];
     times.push(run.finishTimeSeconds);
     timesByMonth.set(month, times);
   }
 
-  return [...timesByMonth.entries()]
-    .map(([month, times]) => ({
-      month,
-      ...summarizeFinishTimes(times)!,
-    }))
-    .sort((a, b) => a.month.localeCompare(b.month));
+  const months = Array.from(timesByMonth, ([month, times]) => ({
+    month,
+    ...summarizeFinishTimes(times),
+  }));
+  const minTime = d3.min(months, (month) => month.min) ?? 0;
+  const maxTime = d3.max(months, (month) => month.max) ?? 0;
+  return { months, domain: [minTime - 30, maxTime + 30] };
+}
+
+export function prepareRunCharts(history: RunHistory) {
+  const ageGrade: AgeGradeChartData = {
+    runs: history.oldestFirst,
+    domain: getAgeGradeDomain(history.oldestFirst),
+  };
+  return {
+    finishTime: buildFinishTimeChartData(history),
+    ageGrade,
+    monthlyFinishTime: buildMonthlyFinishTimeData(history.oldestFirst),
+  };
 }

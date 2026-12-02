@@ -1,13 +1,7 @@
 import type { Run } from "./types.ts";
 import { eventDateToDate } from "./event-date.ts";
 
-export function sortRunsByDateAsc(runs: Run[]): Run[] {
-  return [...runs].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
-}
-
-export function sortRunsByDateDesc(runs: Run[]): Run[] {
-  return [...runs].sort((a, b) => b.eventDate.localeCompare(a.eventDate));
-}
+const MEDAL_COUNT = 3;
 
 const RUN_MILESTONES = [25, 50, 100, 250, 500, 1_000, 2_500, 5_000];
 
@@ -28,29 +22,28 @@ export interface TopFinish {
 }
 
 /**
- * The `count` fastest *distinct* finish times across all runs, each paired with
- * the earliest run that achieved it. Distinct times (rather than the raw N
- * fastest runs) avoid duplicate entries when a time has been tied, so callers
- * drawing one marker per entry never get overlapping markers. Returns fewer
- * than `count` entries when there are fewer distinct times.
+ * The three fastest distinct finish times and the earliest run for each time.
+ * Runs arrive oldest first, with input order preserved for equal dates.
  */
-export function getTopFinishes(runs: Run[], count = 3): TopFinish[] {
-  const earliestByTime = new Map<number, Run>();
-  for (const run of runs) {
-    const existing = earliestByTime.get(run.finishTimeSeconds);
-    if (!existing || run.eventDate.localeCompare(existing.eventDate) < 0) {
-      earliestByTime.set(run.finishTimeSeconds, run);
+function getTopFinishes(oldestFirst: Run[]): TopFinish[] {
+  const bestRuns: Run[] = [];
+  for (const run of oldestFirst) {
+    const index = bestRuns.findIndex(
+      (best) => best.finishTimeSeconds >= run.finishTimeSeconds,
+    );
+    if (index < 0) {
+      if (bestRuns.length < MEDAL_COUNT) bestRuns.push(run);
+    } else if (bestRuns[index].finishTimeSeconds !== run.finishTimeSeconds) {
+      bestRuns.splice(index, 0, run);
+      if (bestRuns.length > MEDAL_COUNT) bestRuns.pop();
     }
   }
 
-  return [...earliestByTime.keys()]
-    .sort((a, b) => a - b)
-    .slice(0, count)
-    .map((finishTimeSeconds, i) => ({
-      rank: i + 1,
-      finishTimeSeconds,
-      run: earliestByTime.get(finishTimeSeconds) as Run,
-    }));
+  return bestRuns.map((run, index) => ({
+    rank: index + 1,
+    finishTimeSeconds: run.finishTimeSeconds,
+    run,
+  }));
 }
 
 /**
@@ -94,15 +87,14 @@ function countCurrentStreak(weeks: Set<number>, currentWeek: number): number {
   return streak;
 }
 
-/** Longest run of consecutive weeks anywhere in the history. */
+/** Longest run of consecutive weeks, given the weeks in newest-first order. */
 function countBestStreak(weeks: Set<number>): number {
-  const sorted = [...weeks].sort((a, b) => a - b);
   let best = 0;
   let streak = 0;
   let prev: number | null = null;
 
-  for (const week of sorted) {
-    streak = prev !== null && week === prev + 1 ? streak + 1 : 1;
+  for (const week of weeks) {
+    streak = prev !== null && week === prev - 1 ? streak + 1 : 1;
     best = Math.max(best, streak);
     prev = week;
   }
@@ -110,13 +102,11 @@ function countBestStreak(weeks: Set<number>): number {
 }
 
 function computeStreak(
-  runs: Run[],
+  newestFirst: Run[],
   today: Date,
 ): { current: number; best: number } {
-  if (runs.length === 0) return { current: 0, best: 0 };
-
   const weeks = new Set<number>();
-  for (const run of runs) {
+  for (const run of newestFirst) {
     weeks.add(parkrunWeekIndex(eventDateToDate(run.eventDate)));
   }
 
@@ -126,7 +116,7 @@ function computeStreak(
   };
 }
 
-export interface RunStats {
+interface RunStats {
   totalRuns: number;
   fastestTime: number;
   recentMedianTime: number; // 5-run median
@@ -138,11 +128,15 @@ export interface RunStats {
   streak: { current: number; best: number };
 }
 
-export function computeRunStats(runs: Run[], today = new Date()): RunStats {
-  if (runs.length === 0) {
+function computeRunStats(
+  newestFirst: Run[],
+  fastestTime: number,
+  today: Date,
+): RunStats {
+  if (newestFirst.length === 0) {
     return {
       totalRuns: 0,
-      fastestTime: Number.POSITIVE_INFINITY,
+      fastestTime,
       recentMedianTime: 0,
       bestAgeGrade: 0,
       bestAgeGradeCategory: "",
@@ -153,18 +147,13 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
     };
   }
 
-  const firstRun = runs[0];
-  let fastestTime = firstRun.finishTimeSeconds;
+  const firstRun = newestFirst[0];
   let bestAgeGradeRun = firstRun;
   let bestTopPercentRun = firstRun;
   let bestTopPercent = (firstRun.position / firstRun.totalFinishers) * 100;
   const events = new Set<number>();
 
-  for (const run of runs) {
-    if (run.finishTimeSeconds < fastestTime) {
-      fastestTime = run.finishTimeSeconds;
-    }
-
+  for (const run of newestFirst) {
     if (run.ageGrade > bestAgeGradeRun.ageGrade) {
       bestAgeGradeRun = run;
     }
@@ -178,15 +167,13 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
     events.add(run.eventId);
   }
 
-  // Self-contained: take the 5 most recent runs by date regardless of the
-  // caller's ordering, so the median can't silently depend on input order.
-  const recentTimes = sortRunsByDateDesc(runs)
+  const recentTimes = newestFirst
     .slice(0, 5)
     .map((r) => r.finishTimeSeconds)
     .sort((a, b) => a - b);
 
   return {
-    totalRuns: runs.length,
+    totalRuns: newestFirst.length,
     fastestTime,
     recentMedianTime: median(recentTimes),
     bestAgeGrade: bestAgeGradeRun.ageGrade,
@@ -197,6 +184,53 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
       totalFinishers: bestTopPercentRun.totalFinishers,
     },
     uniqueEvents: events.size,
-    streak: computeStreak(runs, today),
+    streak: computeStreak(newestFirst, today),
+  };
+}
+
+export interface RunHistory {
+  newestFirst: Run[];
+  oldestFirst: Run[];
+  topFinishes: TopFinish[];
+  medalRanks: ReadonlyMap<Run, number>;
+  stats: RunStats;
+  visitedCountries: string[];
+}
+
+/** Prepare unsorted profile runs without mutating them or reordering date ties. */
+export function prepareRunHistory(runs: Run[], today = new Date()): RunHistory {
+  const newestFirst = [...runs].sort((a, b) =>
+    b.eventDate.localeCompare(a.eventDate),
+  );
+  const oldestFirst: Run[] = [];
+
+  // Reverse the date groups, not the runs in each group, so same-date
+  // chart points and medal representatives still follow input order.
+  for (let end = newestFirst.length; end > 0;) {
+    const date = newestFirst[end - 1].eventDate;
+    let start = end - 1;
+    while (start > 0 && newestFirst[start - 1].eventDate === date) start--;
+    for (let i = start; i < end; i++) oldestFirst.push(newestFirst[i]);
+    end = start;
+  }
+
+  const visitedCountries = new Set<string>();
+  for (let i = newestFirst.length - 1; i >= 0; i--) {
+    const { countryISO } = newestFirst[i];
+    if (countryISO) visitedCountries.add(countryISO);
+  }
+
+  const topFinishes = getTopFinishes(oldestFirst);
+  return {
+    newestFirst,
+    oldestFirst,
+    topFinishes,
+    medalRanks: new Map(topFinishes.map(({ run, rank }) => [run, rank])),
+    stats: computeRunStats(
+      newestFirst,
+      topFinishes[0]?.finishTimeSeconds ?? Number.POSITIVE_INFINITY,
+      today,
+    ),
+    visitedCountries: [...visitedCountries],
   };
 }

@@ -1,27 +1,17 @@
-import { useMemo } from "react";
 import { Box, Card, Group, Stack, Title } from "@mantine/core";
 import type { Run } from "../types.ts";
-import { getTopFinishes } from "../stats.ts";
 import { useRunsList } from "../hooks/useRunsList.ts";
 import { RunsTable } from "./RunsTable.tsx";
 import { RunsCardList } from "./RunsCardList.tsx";
-import { runKey } from "./run-utils.ts";
 import { PaginationControls } from "./PaginationControls.tsx";
 
 interface Props {
   runs: Run[];
+  medalRanks: ReadonlyMap<Run, number>;
 }
 
-export function ResponsiveRuns({ runs }: Props) {
+export function ResponsiveRuns({ runs, medalRanks }: Props) {
   const { items, pagination, totalPages, rangeText } = useRunsList(runs);
-  // Computed once here and shared by both views (both mount via CSS visibility).
-  const medalRanks = useMemo(
-    () =>
-      new Map(
-        getTopFinishes(runs).map((finish) => [runKey(finish.run), finish.rank]),
-      ),
-    [runs],
-  );
 
   const controls = (
     <PaginationControls

@@ -1,12 +1,7 @@
 import { deepStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import {
-  buildAgeGradeChartData,
-  buildFinishTimeChartData,
-  buildMonthlyFinishTimeData,
-  getFinishTimeDomain,
-  summarizeFinishTimes,
-} from "./chart-data.ts";
+import { prepareRunCharts } from "./chart-data.ts";
+import { prepareRunHistory } from "./stats.ts";
 import type { Run } from "./types.ts";
 
 function run(
@@ -35,16 +30,23 @@ test("age grade chart data sorts runs and includes scores above 100%", () => {
   const later = run(1200, "2026-08-15T00:00:00.000Z", 101.1);
   const earlier = run(1210, "2026-08-08T00:00:00.000Z", 70);
 
-  const data = buildAgeGradeChartData([later, earlier]);
+  const history = prepareRunHistory([later, earlier]);
+  const { ageGrade: data } = prepareRunCharts(history);
 
   deepStrictEqual(data.runs, [earlier, later]);
   deepStrictEqual(data.domain, [35, 106.1]);
 });
 
 test("finish time domain includes slow outliers", () => {
-  const domain = getFinishTimeDomain([run(1200), run(1250), run(7200)], []);
+  const history = prepareRunHistory([
+    run(1200),
+    run(1250),
+    run(1300),
+    run(7200),
+  ]);
+  const { finishTime } = prepareRunCharts(history);
 
-  deepStrictEqual(domain, [1185, 7215]);
+  deepStrictEqual(finishTime.domain, [1185, 7215]);
 });
 
 test("finish time chart keeps recent runs but derives medals from all runs", () => {
@@ -53,7 +55,8 @@ test("finish time chart keeps recent runs but derives medals from all runs", () 
   );
   runs[0] = run(1100, runs[0].eventDate);
 
-  const data = buildFinishTimeChartData(runs.reverse());
+  const history = prepareRunHistory(runs.reverse());
+  const { finishTime: data } = prepareRunCharts(history);
 
   deepStrictEqual(data.visibleRuns.length, 25);
   deepStrictEqual(data.visibleRuns[0].eventDate, "2026-01-02T00:00:00.000Z");
@@ -69,51 +72,51 @@ test("finish time chart includes slower medals outside the visible history", () 
   runs[0] = run(1400, runs[0].eventDate);
   runs[1] = run(1300, runs[1].eventDate);
 
-  const data = buildFinishTimeChartData(runs);
+  const { finishTime: data } = prepareRunCharts(prepareRunHistory(runs));
 
   deepStrictEqual(data.domain, [1185, 1415]);
 });
 
-test("finish time summary sorts a copy before calculating quantiles", () => {
-  const times = [1800, 1200];
+test("the recent finish cutoff preserves source order for runs on the same date", () => {
+  const first = run(1200, "2026-01-01T00:00:00.000Z");
+  const second = run(1200, first.eventDate, 75);
+  const later = Array.from({ length: 24 }, (_, index) =>
+    run(1300, new Date(Date.UTC(2026, 0, index + 2)).toISOString()),
+  );
+  const history = prepareRunHistory([first, ...later, second]);
+  const { finishTime } = prepareRunCharts(history);
 
-  deepStrictEqual(summarizeFinishTimes(times), {
-    min: 1200,
-    q1: 1350,
-    median: 1500,
-    q3: 1650,
-    max: 1800,
-    count: 2,
-  });
-  deepStrictEqual(times, [1800, 1200]);
+  deepStrictEqual(finishTime.visibleRuns, [second, ...later]);
+  deepStrictEqual(finishTime.topFinishes[0].run, first);
 });
 
 test("monthly finish time data groups and sorts unsorted runs", () => {
-  deepStrictEqual(
-    buildMonthlyFinishTimeData([
-      run(1800, "2026-02-14T00:00:00.000Z"),
-      run(1200, "2026-01-10T00:00:00.000Z"),
-      run(1600, "2026-02-07T00:00:00.000Z"),
-    ]),
-    [
-      {
-        month: "2026-01",
-        min: 1200,
-        q1: 1200,
-        median: 1200,
-        q3: 1200,
-        max: 1200,
-        count: 1,
-      },
-      {
-        month: "2026-02",
-        min: 1600,
-        q1: 1650,
-        median: 1700,
-        q3: 1750,
-        max: 1800,
-        count: 2,
-      },
-    ],
-  );
+  const history = prepareRunHistory([
+    run(1600, "2026-02-14T00:00:00.000Z"),
+    run(1200, "2026-01-10T00:00:00.000Z"),
+    run(1800, "2026-02-07T00:00:00.000Z"),
+  ]);
+  const { monthlyFinishTime } = prepareRunCharts(history);
+
+  deepStrictEqual(monthlyFinishTime.domain, [1170, 1830]);
+  deepStrictEqual(monthlyFinishTime.months, [
+    {
+      month: "2026-01",
+      min: 1200,
+      q1: 1200,
+      median: 1200,
+      q3: 1200,
+      max: 1200,
+      count: 1,
+    },
+    {
+      month: "2026-02",
+      min: 1600,
+      q1: 1650,
+      median: 1700,
+      q3: 1750,
+      max: 1800,
+      count: 2,
+    },
+  ]);
 });

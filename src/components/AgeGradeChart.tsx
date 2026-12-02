@@ -13,13 +13,16 @@ import {
   showTooltip,
 } from "../d3-utils.ts";
 import { formatEventDate } from "../event-date.ts";
-import { buildAgeGradeChartData } from "../chart-data.ts";
+import type { AgeGradeChartData } from "../chart-data.ts";
 
-export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
+export function AgeGradeChart({
+  data: chartData,
+  width = 600,
+  height = 300,
+}: ChartProps<AgeGradeChartData>) {
   const renderChart = useCallback<ChartRenderer>(
     ({ g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
-      const chartData = buildAgeGradeChartData(runs);
 
       const ageGradeBands = [
         {
@@ -139,7 +142,7 @@ export function AgeGradeChart({ runs, width = 600, height = 300 }: ChartProps) {
         { text: `Category: ${run.ageCategory}` },
       ]);
     },
-    [runs],
+    [chartData],
   );
   const svgRef = useD3Chart(renderChart, width, height);
 

@@ -4,24 +4,24 @@ import type { ChartProps } from "../types.ts";
 import { formatTime } from "../format.ts";
 import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import { attachTooltipHandlers, renderYAxis } from "../d3-utils.ts";
-import {
-  buildMonthlyFinishTimeData,
-  type MonthlyFinishTimeData,
+import type {
+  MonthlyFinishTimeChartData,
+  MonthlyFinishTimeData,
 } from "../chart-data.ts";
 
 const DISTRIBUTION_MARGIN = { top: 20, right: 30, bottom: 60, left: 50 };
 const MIN_BOX_HOVER_HEIGHT = 12;
 
 export function FinishTimeDistribution({
-  runs,
+  data,
   width = 600,
   height = 300,
-}: ChartProps) {
+}: ChartProps<MonthlyFinishTimeChartData>) {
   const renderChart = useCallback<ChartRenderer>(
     ({ g, tooltip, dimensions, colors }) => {
       const { innerWidth, innerHeight } = dimensions;
 
-      const monthlyData = buildMonthlyFinishTimeData(runs);
+      const { months: monthlyData, domain } = data;
 
       const x = d3
         .scaleBand()
@@ -29,13 +29,7 @@ export function FinishTimeDistribution({
         .range([0, innerWidth])
         .padding(0.3);
 
-      const allTimes = runs.map((r) => r.finishTimeSeconds);
-      const minTime = d3.min(allTimes) ?? 0;
-      const maxTime = d3.max(allTimes) ?? 0;
-      const y = d3
-        .scaleLinear()
-        .domain([minTime - 30, maxTime + 30])
-        .range([innerHeight, 0]);
+      const y = d3.scaleLinear().domain(domain).range([innerHeight, 0]);
 
       const maxTicks = Math.max(2, Math.floor(innerWidth / 50));
       const tickStep = Math.max(1, Math.ceil(monthlyData.length / maxTicks));
@@ -145,7 +139,7 @@ export function FinishTimeDistribution({
         { text: `Worst: ${formatTime(d.max)}` },
       ]);
     },
-    [runs],
+    [data],
   );
   const svgRef = useD3Chart(renderChart, width, height, DISTRIBUTION_MARGIN);
 

@@ -1,35 +1,12 @@
 import { useMemo } from "react";
-import type { Profile, Run } from "../types.ts";
-import { computeRunStats, sortRunsByDateDesc } from "../stats.ts";
+import type { Profile } from "../types.ts";
+import { prepareRunHistory } from "../stats.ts";
+import { prepareRunCharts } from "../chart-data.ts";
 
-type RunStats = ReturnType<typeof computeRunStats>;
-
-interface UseRunStatsResult {
-  sortedRuns: Run[];
-  stats: RunStats | null;
-  visitedCountries: string[];
-}
-
-export function useRunStats(profile: Profile | null): UseRunStatsResult {
-  const sortedRuns = useMemo(() => {
-    if (!profile) return [];
-    return sortRunsByDateDesc(profile.runs);
+export function useRunStats(profile: Profile | null) {
+  return useMemo(() => {
+    if (!profile) return null;
+    const history = prepareRunHistory(profile.runs);
+    return { history, charts: prepareRunCharts(history) };
   }, [profile]);
-
-  const stats = useMemo(() => {
-    if (sortedRuns.length === 0) return null;
-    return computeRunStats(sortedRuns);
-  }, [sortedRuns]);
-
-  const visitedCountries = useMemo(() => {
-    if (sortedRuns.length === 0) return [];
-    const countrySet = new Set<string>();
-    // Iterate from oldest to newest to preserve first-visit order
-    for (const run of [...sortedRuns].reverse()) {
-      if (run.countryISO) countrySet.add(run.countryISO);
-    }
-    return [...countrySet];
-  }, [sortedRuns]);
-
-  return { sortedRuns, stats, visitedCountries };
 }

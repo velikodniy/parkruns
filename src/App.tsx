@@ -34,7 +34,7 @@ import { useRunStats } from "./hooks/useRunStats.ts";
 
 export function App() {
   const { profile, loading, error } = useProfileData();
-  const { sortedRuns, stats, visitedCountries } = useRunStats(profile);
+  const prepared = useRunStats(profile);
   const [showUnvisitedCountries, setShowUnvisitedCountries] = useState(false);
 
   if (loading) {
@@ -48,12 +48,8 @@ export function App() {
   if (!profile) return null;
 
   const { athlete } = profile;
-  const unvisitedCountries = getUnvisitedEventCountryISOs(
-    profile.eventCountries,
-    visitedCountries,
-  );
 
-  if (!stats) {
+  if (!prepared || prepared.history.stats.totalRuns === 0) {
     return (
       <Container size="lg" py="xl">
         <Title order={1} mb="xs">
@@ -66,6 +62,12 @@ export function App() {
     );
   }
 
+  const { newestFirst, medalRanks, stats, visitedCountries } = prepared.history;
+  const { finishTime, ageGrade, monthlyFinishTime } = prepared.charts;
+  const unvisitedCountries = getUnvisitedEventCountryISOs(
+    profile.eventCountries,
+    visitedCountries,
+  );
   const nextMilestone = nextRunMilestone(stats.totalRuns);
 
   return (
@@ -184,33 +186,33 @@ export function App() {
         />
       </SimpleGrid>
 
-      <ResponsiveRuns runs={sortedRuns} />
+      <ResponsiveRuns runs={newestFirst} medalRanks={medalRanks} />
 
       <ChartCard title="Events Visited">
-        <EventsMap runs={sortedRuns} height={400} />
+        <EventsMap runs={newestFirst} height={400} />
       </ChartCard>
 
       <ChartCard title="Consistency Calendar">
-        <ResponsiveCalendar runs={sortedRuns} />
+        <ResponsiveCalendar runs={newestFirst} />
       </ChartCard>
 
       <SimpleGrid cols={{ base: 1, md: 2 }} mb="xl">
         <ResponsiveChartCard title="Finish Times">
           {(width) => (
-            <FinishTimeChart runs={sortedRuns} width={width} height={280} />
+            <FinishTimeChart data={finishTime} width={width} height={280} />
           )}
         </ResponsiveChartCard>
 
         <ResponsiveChartCard title="Age Grade Over Time">
           {(width) => (
-            <AgeGradeChart runs={sortedRuns} width={width} height={280} />
+            <AgeGradeChart data={ageGrade} width={width} height={280} />
           )}
         </ResponsiveChartCard>
 
         <ResponsiveChartCard title="Finish Time Distribution">
           {(width) => (
             <FinishTimeDistribution
-              runs={sortedRuns}
+              data={monthlyFinishTime}
               width={width}
               height={280}
             />

@@ -4,13 +4,14 @@ import { CountryFlag } from "./CountryFlag.tsx";
 import { WeatherBadge } from "./WeatherBadge.tsx";
 import { getMedalHighlightStyle, MedalIcon } from "./MedalIcon.tsx";
 import type { RunsListItem } from "../hooks/useRunsList.ts";
+import type { Run } from "../types.ts";
 import { formatDelta, getGenderSymbol, runKey } from "./run-utils.ts";
 import { formatEventDate, formatEventWeekday } from "../event-date.ts";
 import { EventLink } from "./EventLink.tsx";
 
 interface Props {
   items: RunsListItem[];
-  medalRanks: ReadonlyMap<string, number>;
+  medalRanks: ReadonlyMap<Run, number>;
 }
 
 interface CellProps {
@@ -106,7 +107,7 @@ export function RunsTable({ items, medalRanks }: Props) {
         </Table.Thead>
         <Table.Tbody>
           {items.map(({ run, previousRun }) => {
-            const medalRank = medalRanks.get(runKey(run));
+            const medalRank = medalRanks.get(run);
             const delta = formatDelta(
               run.ageGrade,
               previousRun?.ageGrade ?? null,
