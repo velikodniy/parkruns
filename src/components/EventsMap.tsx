@@ -3,6 +3,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Run } from "../types.ts";
+import { buildVisitedEvents, type VisitedEvent } from "../map-data.ts";
 
 const defaultIcon = new L.Icon({
   iconRetinaUrl:
@@ -21,13 +22,6 @@ interface EventsMapProps {
   height?: number;
 }
 
-interface VisitedEvent {
-  id: number;
-  name: string;
-  coordinates: [number, number]; // [lat, lon] for Leaflet
-  visitCount: number;
-}
-
 function FitBounds({ events }: { events: VisitedEvent[] }) {
   const map = useMap();
 
@@ -42,41 +36,15 @@ function FitBounds({ events }: { events: VisitedEvent[] }) {
 }
 
 export function EventsMap({ runs, height = 400 }: EventsMapProps) {
-  const events = useMemo(() => {
-    const visitedEvents = new Map<number, VisitedEvent>();
-
-    for (const run of runs) {
-      if (!run.coordinates) continue;
-
-      const existing = visitedEvents.get(run.eventId);
-
-      if (existing) {
-        existing.visitCount++;
-      } else {
-        visitedEvents.set(run.eventId, {
-          id: run.eventId,
-          name: run.eventName,
-          coordinates: run.coordinates, // Leaflet uses [lat, lon]
-          visitCount: 1,
-        });
-      }
-    }
-
-    return Array.from(visitedEvents.values());
-  }, [runs]);
+  const events = useMemo(() => buildVisitedEvents(runs), [runs]);
 
   if (events.length === 0) {
     return null;
   }
 
-  // Default center (will be overridden by FitBounds)
-  const defaultCenter: [number, number] = events[0]?.coordinates ?? [
-    51.5, -0.1,
-  ];
-
   return (
     <MapContainer
-      center={defaultCenter}
+      center={events[0].coordinates}
       zoom={10}
       scrollWheelZoom
       style={{ height, width: "100%", borderRadius: 8 }}
