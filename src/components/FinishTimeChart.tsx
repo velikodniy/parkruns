@@ -106,26 +106,10 @@ export function FinishTimeChart({
           .attr("d", medianLine);
       }
 
-      // Colour the dots for the all-time best finishes to match their medal
-      // lines (keyed by run so only the actual best runs light up, not every
-      // run that happens to share a best time).
-      const medalRankByRun = new Map(
-        topFinishes.map((f) => [runKey(f.run), f.rank]),
-      );
-
-      const points = renderJitteredPoints(plot, visibleRuns, x, y, {
-        value: (d) => d.finishTimeSeconds,
-        radius: (d) => (medalRankByRun.has(runKey(d)) || d.wasPb ? 6 : 3),
-        fill: (d) => {
-          const rank = medalRankByRun.get(runKey(d));
-          if (rank) return medalColor(rank);
-          return d.wasPb ? colors.success : colors.primary;
-        },
-      });
-
       // --- All-time best reference lines (gold/silver/bronze) ---
-      // Drawn after the points so the lines and labels read on top.
-      const medalGroup = g.append("g").attr("class", "medal-lines");
+      // Keep the medal hit targets below the run points so the actual run wins
+      // when a point and a medal line share the same finish time.
+      const medalGroup = plot.append("g").attr("class", "medal-lines");
 
       medalGroup
         .selectAll<SVGLineElement, TopFinish>(".medal-line")
@@ -154,8 +138,7 @@ export function FinishTimeChart({
         if (labelLayout[i].labelY < minY) labelLayout[i].labelY = minY;
       }
 
-      medalGroup
-        .selectAll<SVGTextElement, MedalLabel>(".medal-label")
+      g.selectAll<SVGTextElement, MedalLabel>(".medal-label")
         .data(labelLayout)
         .enter()
         .append("text")
@@ -196,6 +179,23 @@ export function FinishTimeChart({
         { text: `Time: ${formatTime(finish.finishTimeSeconds)}` },
         { text: `Pace: ${formatPace(finish.finishTimeSeconds)}` },
       ]);
+
+      // Colour the dots for the all-time best finishes to match their medal
+      // lines (keyed by run so only the actual best runs light up, not every
+      // run that happens to share a best time).
+      const medalRankByRun = new Map(
+        topFinishes.map((f) => [runKey(f.run), f.rank]),
+      );
+
+      const points = renderJitteredPoints(plot, visibleRuns, x, y, {
+        value: (d) => d.finishTimeSeconds,
+        radius: (d) => (medalRankByRun.has(runKey(d)) || d.wasPb ? 6 : 3),
+        fill: (d) => {
+          const rank = medalRankByRun.get(runKey(d));
+          if (rank) return medalColor(rank);
+          return d.wasPb ? colors.success : colors.primary;
+        },
+      });
 
       attachTooltipHandlers(points, tooltip, (run) => [
         { text: run.eventName, bold: true },
