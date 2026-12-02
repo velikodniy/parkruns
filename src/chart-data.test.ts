@@ -62,6 +62,18 @@ test("finish time chart keeps recent runs but derives medals from all runs", () 
   deepStrictEqual(data.rollingMedian?.length, 25);
 });
 
+test("finish time chart includes slower medals outside the visible history", () => {
+  const runs = Array.from({ length: 27 }, (_, index) =>
+    run(1200, new Date(Date.UTC(2026, 0, index + 1)).toISOString()),
+  );
+  runs[0] = run(1400, runs[0].eventDate);
+  runs[1] = run(1300, runs[1].eventDate);
+
+  const data = buildFinishTimeChartData(runs);
+
+  deepStrictEqual(data.domain, [1185, 1415]);
+});
+
 test("finish time summary sorts a copy before calculating quantiles", () => {
   const times = [1800, 1200];
 

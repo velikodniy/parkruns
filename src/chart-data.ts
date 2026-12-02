@@ -39,17 +39,20 @@ export function getFinishTimeDomain(
   visibleRuns: Run[],
   topFinishes: TopFinish[],
 ): [number, number] {
-  const minTime = d3.min(visibleRuns, (run: Run) => run.finishTimeSeconds) ?? 0;
-  const maxTime =
-    d3.max(visibleRuns, (run: Run) => run.finishTimeSeconds) ??
-    MAX_TIME_SECONDS;
-  const medalMin =
-    d3.min(topFinishes, (finish: TopFinish) => finish.finishTimeSeconds) ??
-    minTime;
+  const [visibleMin, visibleMax] = d3.extent(
+    visibleRuns,
+    (run) => run.finishTimeSeconds,
+  );
+  const [medalMin, medalMax] = d3.extent(
+    topFinishes,
+    (finish) => finish.finishTimeSeconds,
+  );
+  const minTime = visibleMin ?? medalMin ?? 0;
+  const maxTime = visibleMax ?? medalMax ?? MAX_TIME_SECONDS;
 
   return [
-    Math.min(minTime, medalMin) - AXIS_GAP_SECONDS,
-    maxTime + AXIS_GAP_SECONDS,
+    Math.min(minTime, medalMin ?? minTime) - AXIS_GAP_SECONDS,
+    Math.max(maxTime, medalMax ?? maxTime) + AXIS_GAP_SECONDS,
   ];
 }
 
