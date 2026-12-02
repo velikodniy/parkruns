@@ -1,6 +1,6 @@
-import { deepStrictEqual, rejects } from "node:assert/strict";
+import { deepStrictEqual, rejects, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -30,25 +30,35 @@ test("JsonCache ignores invalid cached values", async () => {
   });
 });
 
-test("JsonCache retries keys omitted after a transient failure", async () => {
+test("JsonCache preserves its file when no valid new entry is fetched", async () => {
   await withTempDir(async (directory) => {
+    const path = `${directory}/values.json`;
+    const seed = '{"known":"value"}';
+    await writeFile(path, seed);
     const cache = new JsonCache<string>("values.json", {
       directory,
-      schema: z.string(),
+      schema: z.string().min(1),
     });
-    let fetches = 0;
+    const unresolved = await cache.resolve(["known", "missing"], (missing) => {
+      deepStrictEqual(missing, ["missing"]);
+      return Promise.resolve(
+        new Map([
+          ["known", "replacement"],
+          ["missing", ""],
+        ]),
+      );
+    });
+    deepStrictEqual(unresolved, new Map([["known", "value"]]));
+    strictEqual(await readFile(path, "utf8"), seed);
 
-    await cache.resolve(["missing"], () => {
-      fetches++;
-      return Promise.resolve(new Map());
-    });
-    const resolved = await cache.resolve(["missing"], () => {
-      fetches++;
+    await cache.resolve(["known", "missing"], (missing) => {
+      deepStrictEqual(missing, ["missing"]);
       return Promise.resolve(new Map([["missing", "recovered"]]));
     });
-
-    deepStrictEqual(fetches, 2);
-    deepStrictEqual(resolved.get("missing"), "recovered");
+    deepStrictEqual(JSON.parse(await readFile(path, "utf8")), {
+      known: "value",
+      missing: "recovered",
+    });
   });
 });
 

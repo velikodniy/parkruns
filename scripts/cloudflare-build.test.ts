@@ -37,7 +37,7 @@ const KV_BASE =
 const LONDON: LatLng = [51.5, -0.1];
 const EDINBURGH: LatLng = [55.95, -3.2];
 const CARDIFF: LatLng = [51.48, -3.17];
-const REGIONS_SEED = '{\n  "-0.1,51.5": "gb-eng"\n}\n';
+const REGIONS_SEED = '{"-0.1,51.5":"gb-eng"}';
 const WEATHER_SEED = "{}\n";
 const REGION_URL = "https://nominatim.openstreetmap.org/reverse";
 
@@ -277,8 +277,21 @@ test("a recorded Nominatim 429 falls back to gb without persisting a region", as
       ["gb-eng", "gb"],
       [CARDIFF],
     );
+    strictEqual(
+      await readFile(`${directory}/.cache/regions.json`, "utf8"),
+      REGIONS_SEED,
+    );
     strictEqual(kv.values.get("regions.json"), REGIONS_SEED);
     deepStrictEqual(kv.writes, []);
+
+    await regionTasks(`${directory}/retry`, [LONDON, CARDIFF]);
+    strictEqual(await kv.run(`${directory}/retry`), 0);
+    await assertRegionResult(
+      `${directory}/retry/dist/data.json`,
+      ["gb-eng", "gb-sct"],
+      [CARDIFF],
+    );
+    deepStrictEqual(kv.writes, ["regions.json"]);
   });
 });
 

@@ -77,11 +77,13 @@ export class JsonCache<T> {
 
     if (missing.length > 0) {
       const fetched = await fetchMissing(missing);
+      const previousSize = cached.size;
       for (const [k, v] of fetched) {
+        if (cached.has(k)) continue;
         const result = this.schema.safeParse(v);
         if (result.success) cached.set(k, result.data);
       }
-      await this.save(cached);
+      if (cached.size > previousSize) await this.save(cached);
     }
 
     return cached;
