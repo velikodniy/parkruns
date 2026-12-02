@@ -153,12 +153,11 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
     };
   }
 
-  let fastestTime = Number.POSITIVE_INFINITY;
-  let bestAgeGrade = 0;
-  let bestAgeGradeCategory = "";
-  let bestTopPercent = 100;
-  let bestTopPercentRun: { position: number; totalFinishers: number } | null =
-    null;
+  const firstRun = runs[0];
+  let fastestTime = firstRun.finishTimeSeconds;
+  let bestAgeGradeRun = firstRun;
+  let bestTopPercentRun = firstRun;
+  let bestTopPercent = (firstRun.position / firstRun.totalFinishers) * 100;
   const events = new Set<number>();
 
   for (const run of runs) {
@@ -166,18 +165,14 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
       fastestTime = run.finishTimeSeconds;
     }
 
-    if (run.ageGrade > bestAgeGrade) {
-      bestAgeGrade = run.ageGrade;
-      bestAgeGradeCategory = run.ageCategory;
+    if (run.ageGrade > bestAgeGradeRun.ageGrade) {
+      bestAgeGradeRun = run;
     }
 
     const topPercent = (run.position / run.totalFinishers) * 100;
     if (topPercent < bestTopPercent) {
       bestTopPercent = topPercent;
-      bestTopPercentRun = {
-        position: run.position,
-        totalFinishers: run.totalFinishers,
-      };
+      bestTopPercentRun = run;
     }
 
     events.add(run.eventId);
@@ -194,10 +189,13 @@ export function computeRunStats(runs: Run[], today = new Date()): RunStats {
     totalRuns: runs.length,
     fastestTime,
     recentMedianTime: median(recentTimes),
-    bestAgeGrade,
-    bestAgeGradeCategory,
+    bestAgeGrade: bestAgeGradeRun.ageGrade,
+    bestAgeGradeCategory: bestAgeGradeRun.ageCategory,
     bestTopPercent,
-    bestTopPercentRun,
+    bestTopPercentRun: {
+      position: bestTopPercentRun.position,
+      totalFinishers: bestTopPercentRun.totalFinishers,
+    },
     uniqueEvents: events.size,
     streak: computeStreak(runs, today),
   };

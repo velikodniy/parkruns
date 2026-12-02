@@ -225,6 +225,29 @@ test("computeRunStats - captures age category with best age grade", () => {
   deepStrictEqual(stats.bestAgeGradeCategory, "VM40-44");
 });
 
+test("computeRunStats - keeps a real result when every finish is last", () => {
+  const runs = [
+    createMockRun({ position: 40, totalFinishers: 40 }),
+    createMockRun({ position: 25, totalFinishers: 25 }),
+  ];
+  const stats = computeRunStats(runs);
+  deepStrictEqual(stats.bestTopPercent, 100);
+  deepStrictEqual(stats.bestTopPercentRun, {
+    position: 40,
+    totalFinishers: 40,
+  });
+});
+
+test("computeRunStats - keeps a real category when every age grade is zero", () => {
+  const runs = [
+    createMockRun({ ageGrade: 0, ageCategory: "VM45-49" }),
+    createMockRun({ ageGrade: 0, ageCategory: "VM40-44" }),
+  ];
+  const stats = computeRunStats(runs);
+  deepStrictEqual(stats.bestAgeGrade, 0);
+  deepStrictEqual(stats.bestAgeGradeCategory, "VM45-49");
+});
+
 test("computeRunStats - streak counts consecutive weeks", () => {
   const runs = [
     createMockRun({ eventDate: "2024-01-20T09:00:00Z" }),
