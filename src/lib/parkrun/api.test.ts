@@ -1,4 +1,7 @@
 import { deepStrictEqual, rejects, throws } from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import {
   authenticate,
@@ -55,6 +58,40 @@ test("private endpoints do not expose malformed response bytes", async (t) => {
       deepStrictEqual(error.cause, undefined);
       return true;
     });
+  }
+});
+
+test("private requests do not follow redirects", async (t) => {
+  const requests: string[] = [];
+  const server = createServer((request, reply) => {
+    requests.push(`${request.method} ${request.url?.split("?")[0]}`);
+    request.resume();
+    if (request.url?.startsWith("/redirect-target")) {
+      reply.end('{"access_token":"unexpected"}');
+      return;
+    }
+    reply.writeHead(307, { Location: "/redirect-target" }).end();
+  });
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  try {
+    const originalFetch = globalThis.fetch;
+    const { port } = server.address() as AddressInfo;
+    t.mock.method(globalThis, "fetch", (input: string, init: RequestInit) => {
+      const { pathname, search } = new URL(input);
+      const target = `http://127.0.0.1:${port}${pathname}${search}`;
+      return originalFetch(target, init);
+    });
+
+    await rejects(
+      () => authenticate("1", "password", { user: "client", pass: "secret" }),
+      { message: "API request redirected: 307" },
+    );
+    await rejects(() => getAthlete("test-token", 1), {
+      message: "API request redirected: 307",
+    });
+    deepStrictEqual(requests, ["POST /user_auth.php", "GET /v1/athletes/1"]);
+  } finally {
+    await server[Symbol.asyncDispose]();
   }
 });
 

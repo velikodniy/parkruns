@@ -238,12 +238,19 @@ async function apiRequest(
       method: options.method ?? "GET",
       headers,
       body: options.body,
+      // A redirect can replay the login body or expose a token in the URL.
+      redirect: "manual",
     },
     {
       onRetry: (attempt, why) =>
         console.warn(`Retrying ${path} (attempt ${attempt + 1}): ${why}`),
     },
   );
+
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`API request redirected: ${response.status}`);
+  }
 
   if (!response.ok) {
     throw new Error(`API error: ${response.status} ${response.statusText}`);
