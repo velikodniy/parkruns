@@ -1,4 +1,5 @@
 import type { Run } from "../types.ts";
+import { runEditionKey } from "../run-key.ts";
 
 export function getGenderSymbol(ageCategory: string): string {
   if (ageCategory.startsWith("V") || ageCategory.startsWith("S")) {
@@ -8,7 +9,7 @@ export function getGenderSymbol(ageCategory: string): string {
 }
 
 export function runKey(run: Run): string {
-  return `${run.eventDate}-${run.eventId}`;
+  return runEditionKey(run.eventId, run.eventEdition);
 }
 
 export function formatDelta(

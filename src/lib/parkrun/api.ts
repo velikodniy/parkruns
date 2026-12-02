@@ -1,5 +1,6 @@
 import type { Athlete, Run } from "../../types.ts";
 import { eventDateToISOString } from "../../event-date.ts";
+import { runEditionKey } from "../../run-key.ts";
 import { fetchWithRetry } from "../http.ts";
 import { z } from "zod";
 
@@ -188,7 +189,7 @@ export function parseRunStatsResponse(json: unknown): Map<string, number> {
       value.NumberRunners,
       "NumberRunners",
     );
-    const key = `${eventId}-${edition}`;
+    const key = runEditionKey(eventId, edition);
     if (stats.has(key)) {
       throw new Error(`Duplicate run summary for event ${key}`);
     }
@@ -350,7 +351,9 @@ export async function getRuns(
     const results = parseResultsResponse(json);
 
     for (const r of results) {
-      const statsKey = `${Number(r.EventNumber)}-${Number(r.abstractId)}`;
+      const eventId = Number(r.EventNumber);
+      const eventEdition = Number(r.abstractId);
+      const statsKey = runEditionKey(eventId, eventEdition);
       if (seenRuns.has(statsKey)) {
         throw new Error(`Duplicate run in results for event ${statsKey}`);
       }
@@ -361,8 +364,8 @@ export async function getRuns(
       seenRuns.add(statsKey);
       allRuns.push({
         eventName: r.EventLongName,
-        eventId: Number.parseInt(r.EventNumber),
-        eventEdition: Number.parseInt(r.abstractId),
+        eventId,
+        eventEdition,
         eventDate: eventDateToISOString(r.EventDate),
         finishTime: r.RunTime,
         finishTimeSeconds: parseTimeToSeconds(r.RunTime),

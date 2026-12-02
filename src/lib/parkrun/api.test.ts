@@ -121,7 +121,11 @@ test("private requests do not follow redirects", async (t) => {
 });
 
 async function withRunsApi(
-  rows: { EventNumber: unknown; abstractId: unknown }[],
+  rows: {
+    EventNumber: unknown;
+    abstractId: unknown;
+    NumberRunners?: unknown;
+  }[],
   page: (offset: number) => object[] | null | undefined,
   test: (offsets: number[]) => Promise<void>,
 ): Promise<void> {
@@ -136,7 +140,7 @@ async function withRunsApi(
             Runs: rows.map((row) => ({
               EventNumber: row.EventNumber,
               abstractId: row.abstractId,
-              NumberRunners: "100",
+              NumberRunners: row.NumberRunners ?? "100",
             })),
           },
         }),
@@ -152,6 +156,38 @@ async function withRunsApi(
     globalThis.fetch = originalFetch;
   }
 }
+
+test("getRuns joins summaries by venue and edition, not by date", async () => {
+  const rows = [
+    runResult({ NumberRunners: "100" }),
+    runResult({ EventNumber: "19", NumberRunners: "200" }),
+    runResult({ abstractId: "679", NumberRunners: "300" }),
+  ];
+  await withRunsApi(
+    rows,
+    () =>
+      rows.map((row) => ({
+        ...row,
+        EventNumber: `0${row.EventNumber}`,
+        abstractId: `0${row.abstractId}`,
+      })),
+    async () => {
+      const runs = await getRuns("test-token", 1);
+      deepStrictEqual(
+        runs.map(({ eventId, eventEdition, totalFinishers }) => [
+          eventId,
+          eventEdition,
+          totalFinishers,
+        ]),
+        [
+          [12, 678, 100],
+          [19, 678, 200],
+          [12, 679, 300],
+        ],
+      );
+    },
+  );
+});
 
 test("getRuns reads successive pages without dropping results", async () => {
   const rows = Array.from({ length: 101 }, (_, index) =>

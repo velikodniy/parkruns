@@ -1,4 +1,4 @@
-import { deepStrictEqual } from "node:assert/strict";
+import { deepStrictEqual, notStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
 import { formatDelta, getGenderSymbol, runKey } from "./run-utils.ts";
 import type { Run } from "../types.ts";
@@ -64,7 +64,18 @@ test("getGenderSymbol - junior categories fall back to the JM check", () => {
 
 // === runKey ===
 
-test("runKey - combines event date and id so re-runs of an event differ", () => {
-  const run = createMockRun({ eventDate: "2024-03-10T09:00:00Z", eventId: 42 });
-  deepStrictEqual(runKey(run), "2024-03-10T09:00:00Z-42");
+test("runKey distinguishes editions on the same day and venues with the same edition", () => {
+  const run = createMockRun({ eventId: 42, eventEdition: 17 });
+  notStrictEqual(runKey(run), runKey({ ...run, eventEdition: 18 }));
+  notStrictEqual(runKey(run), runKey({ ...run, eventId: 43 }));
+});
+
+test("runKey stays the same when the date or event name changes", () => {
+  const run = createMockRun();
+  const updated = {
+    ...run,
+    eventName: "Renamed parkrun",
+    eventDate: "2024-01-02T00:00:00.000Z",
+  };
+  deepStrictEqual(runKey(run), runKey(updated));
 });
