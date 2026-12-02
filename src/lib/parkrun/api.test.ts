@@ -1,6 +1,8 @@
 import { deepStrictEqual, rejects, throws } from "node:assert/strict";
 import { test } from "node:test";
 import {
+  authenticate,
+  getAthlete,
   getRuns,
   parseAthleteResponse,
   parseAuthenticationResponse,
@@ -34,6 +36,26 @@ test("parseAuthenticationResponse returns a validated token", () => {
     }),
     "token-value",
   );
+});
+
+test("private endpoints do not expose malformed response bytes", async (t) => {
+  t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(new Response('private-response-value"')),
+  );
+  for (const [request, message] of [
+    [
+      () => authenticate("1", "password", { user: "client", pass: "secret" }),
+      "Unexpected authentication response",
+    ],
+    [() => getAthlete("test-token", 1), "Unexpected athlete response"],
+  ] as const) {
+    await rejects(request, (error) => {
+      if (!(error instanceof Error)) return false;
+      deepStrictEqual(error.message, message);
+      deepStrictEqual(error.cause, undefined);
+      return true;
+    });
+  }
 });
 
 async function withRunsApi(

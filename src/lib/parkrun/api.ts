@@ -52,6 +52,9 @@ const FinishTimeSchema = z
   .regex(/^\d{1,2}:[0-5]\d(?::[0-5]\d)?$/)
   .refine((value) => value.split(":").some((part) => Number(part) > 0));
 
+const AUTH_RESPONSE_ERROR = "Unexpected authentication response";
+const ATHLETE_RESPONSE_ERROR = "Unexpected athlete response";
+
 const AuthResponseSchema = z.object({
   access_token: z.string().min(1),
 });
@@ -95,6 +98,15 @@ const ResultsResponseSchema = z.object({
 
 type RunResultResponse = z.infer<typeof RunResultResponseSchema>;
 
+function parsePrivateJson(body: string, errorMessage: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    // JSON syntax errors can quote private response bytes.
+    throw new Error(errorMessage);
+  }
+}
+
 function parseResponse<T>(
   schema: z.ZodType<T>,
   json: unknown,
@@ -110,18 +122,15 @@ function parseResponse<T>(
 }
 
 export function parseAuthenticationResponse(json: unknown): AccessToken {
-  return parseResponse(
-    AuthResponseSchema,
-    json,
-    "Unexpected authentication response",
-  ).access_token;
+  return parseResponse(AuthResponseSchema, json, AUTH_RESPONSE_ERROR)
+    .access_token;
 }
 
 export function parseAthleteResponse(json: unknown): Athlete {
   const data = parseResponse(
     AthleteResponseSchema,
     json,
-    "Unexpected athlete response",
+    ATHLETE_RESPONSE_ERROR,
   ).data.Athletes[0];
 
   return {
@@ -262,7 +271,9 @@ export async function authenticate(
     contentType: "application/x-www-form-urlencoded",
   });
 
-  return parseAuthenticationResponse(await response.json());
+  return parseAuthenticationResponse(
+    parsePrivateJson(await response.text(), AUTH_RESPONSE_ERROR),
+  );
 }
 
 export async function getAthlete(
@@ -277,7 +288,9 @@ export async function getAthlete(
     },
   });
 
-  return parseAthleteResponse(await response.json());
+  return parseAthleteResponse(
+    parsePrivateJson(await response.text(), ATHLETE_RESPONSE_ERROR),
+  );
 }
 
 async function getRunStats(
