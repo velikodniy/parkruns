@@ -4,14 +4,10 @@ import { fetchEventCountryISOs, lookupEventsById } from "./events-api.ts";
 
 const mockEvent = {
   id: 1,
-  slug: "bushy",
-  name: "Bushy parkrun",
   shortName: "Bushy Park",
-  location: "Teddington",
   latitude: 51.410992,
   longitude: -0.335791,
   countryCode: 97,
-  countryUrl: "https://www.parkrun.org.uk",
   url: "https://www.parkrun.org.uk/bushy/",
 };
 
@@ -50,11 +46,14 @@ test("lookupEventsById parses well-formed GraphQL response", async () => {
     fetchImpl: mockFetch,
   });
 
-  deepStrictEqual(result.length, 1);
-  deepStrictEqual(result[0]!.status, "FOUND");
-  deepStrictEqual(result[0]!.event?.id, 1);
-  deepStrictEqual(result[0]!.event?.slug, "bushy");
-  deepStrictEqual(result[0]!.event?.shortName, "Bushy Park");
+  deepStrictEqual(result, [
+    {
+      status: "FOUND",
+      requestedId: 1,
+      requestedDate: "2026-08-24",
+      event: mockEvent,
+    },
+  ]);
 });
 
 test("lookupEventsById throws on GraphQL errors", async () => {

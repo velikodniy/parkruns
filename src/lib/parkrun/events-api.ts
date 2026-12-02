@@ -13,14 +13,10 @@ const HttpUrlSchema = z
 
 const ApiEventSchema = z.object({
   id: z.number().int().positive(),
-  slug: z.string().min(1),
-  name: z.string().min(1),
   shortName: z.string().min(1),
-  location: z.string(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   countryCode: z.number().int(),
-  countryUrl: HttpUrlSchema,
   url: HttpUrlSchema,
 });
 
@@ -70,14 +66,10 @@ const EVENTS_BY_ID_QUERY = `
       requestedDate
       event {
         id
-        slug
-        name
         shortName
-        location
         latitude
         longitude
         countryCode
-        countryUrl
         url
       }
     }

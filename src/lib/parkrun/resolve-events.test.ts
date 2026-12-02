@@ -10,14 +10,10 @@ import type { ApiEvent, ApiEventLookup } from "./events-api.ts";
 
 const mockBushy: ApiEvent = {
   id: 1,
-  slug: "bushy",
-  name: "Bushy parkrun",
   shortName: "Bushy Park",
-  location: "Bushy Park, Teddington",
   latitude: 51.410992,
   longitude: -0.335791,
   countryCode: 97,
-  countryUrl: "https://www.parkrun.org.uk",
   url: "https://www.parkrun.org.uk/bushy/",
 };
 
