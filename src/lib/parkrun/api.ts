@@ -54,6 +54,8 @@ const FinishTimeSchema = z
 
 const AUTH_RESPONSE_ERROR = "Unexpected authentication response";
 const ATHLETE_RESPONSE_ERROR = "Unexpected athlete response";
+const RUN_STATS_RESPONSE_ERROR = "Unexpected run summary response";
+const RESULTS_RESPONSE_ERROR = "Unexpected runs response";
 
 const AuthResponseSchema = z.object({
   access_token: z.string().min(1),
@@ -144,7 +146,7 @@ export function parseAthleteResponse(json: unknown): Athlete {
 
 export function parseResultsResponse(json: unknown): RunResultResponse[] {
   return (
-    parseResponse(ResultsResponseSchema, json, "Unexpected runs response").data
+    parseResponse(ResultsResponseSchema, json, RESULTS_RESPONSE_ERROR).data
       .Results ?? []
   );
 }
@@ -171,7 +173,7 @@ export function parseRunStatsResponse(json: unknown): Map<string, number> {
     !isRecord(json.data) ||
     !Array.isArray(json.data.Runs)
   ) {
-    throw new Error("Unexpected run summary response: missing data.Runs");
+    throw new Error(`${RUN_STATS_RESPONSE_ERROR}: missing data.Runs`);
   }
 
   const stats = new Map<string, number>();
@@ -203,6 +205,7 @@ function parseTimeToSeconds(time: string): number {
 
 async function apiRequest(
   path: string,
+  responseError: string,
   options: {
     params?: Record<string, string>;
     auth?: { user: string; pass: string };
@@ -210,7 +213,7 @@ async function apiRequest(
     body?: string;
     contentType?: string;
   },
-): Promise<Response> {
+): Promise<unknown> {
   const url = new URL(path, API_BASE);
   if (options.params) {
     for (const [key, value] of Object.entries(options.params)) {
@@ -247,16 +250,14 @@ async function apiRequest(
     },
   );
 
-  if (response.status >= 300 && response.status < 400) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error(`API request redirected: ${response.status}`);
-  }
-
   if (!response.ok) {
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error(`API request redirected: ${response.status}`);
+    }
     throw new Error(`API error: ${response.status} ${response.statusText}`);
   }
 
-  return response;
+  return parsePrivateJson(response.body, responseError);
 }
 
 export async function authenticate(
@@ -271,47 +272,51 @@ export async function authenticate(
     grant_type: "password",
   });
 
-  const response = await apiRequest("/user_auth.php", {
+  const json = await apiRequest("/user_auth.php", AUTH_RESPONSE_ERROR, {
     method: "POST",
     auth: credentials,
     body: params.toString(),
     contentType: "application/x-www-form-urlencoded",
   });
 
-  return parseAuthenticationResponse(
-    parsePrivateJson(await response.text(), AUTH_RESPONSE_ERROR),
-  );
+  return parseAuthenticationResponse(json);
 }
 
 export async function getAthlete(
   accessToken: AccessToken,
   athleteId: number,
 ): Promise<Athlete> {
-  const response = await apiRequest(`/v1/athletes/${athleteId}`, {
-    params: {
-      access_token: accessToken,
-      scope: "app",
-      expandedDetails: "true",
+  const json = await apiRequest(
+    `/v1/athletes/${athleteId}`,
+    ATHLETE_RESPONSE_ERROR,
+    {
+      params: {
+        access_token: accessToken,
+        scope: "app",
+        expandedDetails: "true",
+      },
     },
-  });
-
-  return parseAthleteResponse(
-    parsePrivateJson(await response.text(), ATHLETE_RESPONSE_ERROR),
   );
+
+  return parseAthleteResponse(json);
 }
 
 async function getRunStats(
   accessToken: AccessToken,
   athleteId: number,
 ): Promise<Map<string, number>> {
-  const response = await apiRequest(`/v1/athletes/${athleteId}/runs`, {
-    params: {
-      access_token: accessToken,
-      scope: "app",
+  const json = await apiRequest(
+    `/v1/athletes/${athleteId}/runs`,
+    RUN_STATS_RESPONSE_ERROR,
+    {
+      params: {
+        access_token: accessToken,
+        scope: "app",
+      },
     },
-  });
+  );
 
-  return parseRunStatsResponse(await response.json());
+  return parseRunStatsResponse(json);
 }
 
 export async function getRuns(
@@ -329,7 +334,7 @@ export async function getRuns(
   const maxPages = 1000;
 
   for (let page = 0; page < maxPages; page++) {
-    const response = await apiRequest("/v1/results", {
+    const json = await apiRequest("/v1/results", RESULTS_RESPONSE_ERROR, {
       params: {
         access_token: accessToken,
         scope: "app",
@@ -342,7 +347,7 @@ export async function getRuns(
 
     // Fail loud on malformed envelopes or rows rather than treating them as
     // the end of pagination and silently truncating the run history.
-    const results = parseResultsResponse(await response.json());
+    const results = parseResultsResponse(json);
 
     for (const r of results) {
       const statsKey = `${Number(r.EventNumber)}-${Number(r.abstractId)}`;

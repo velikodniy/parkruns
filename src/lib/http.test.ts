@@ -84,7 +84,8 @@ test("fetchWithRetry cancels discarded response bodies before retrying", async (
       },
     },
   );
-  deepStrictEqual(await response.text(), "ok");
+  assert(response.ok);
+  deepStrictEqual(response.body, "ok");
 });
 
 test("fetchWithRetry stops when canceled during backoff", async () => {
@@ -160,7 +161,94 @@ test("fetchWithRetry retries a timed-out attempt", async () => {
   deepStrictEqual(calls, 2);
   assert(timeout instanceof DOMException);
   deepStrictEqual(timeout.name, "TimeoutError");
-  deepStrictEqual(await response.text(), "recovered");
+  assert(response.ok);
+  deepStrictEqual(response.body, "recovered");
+});
+
+test("fetchWithRetry retries a timeout after response headers arrive", async () => {
+  let calls = 0;
+  let timeout: unknown;
+  const response = await fetchWithRetry(
+    "https://x.test",
+    {},
+    {
+      timeoutMs: 5,
+      baseDelayMs: 0,
+      fetchImpl: (_input, init) => {
+        if (++calls > 1) return Promise.resolve(new Response("recovered"));
+        const signal = init?.signal;
+        assert(signal);
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(stream) {
+                // Keep Node alive because AbortSignal.timeout does not.
+                const watchdog = setTimeout(
+                  () => stream.error(new Error("Timeout did not fire")),
+                  1_000,
+                );
+                signal.addEventListener(
+                  "abort",
+                  () => {
+                    clearTimeout(watchdog);
+                    timeout = signal.reason;
+                    stream.error(timeout);
+                  },
+                  { once: true },
+                );
+              },
+            }),
+          ),
+        );
+      },
+    },
+  );
+  deepStrictEqual(calls, 2);
+  assert(timeout instanceof DOMException);
+  deepStrictEqual(timeout.name, "TimeoutError");
+  assert(response.ok);
+  deepStrictEqual(response.body, "recovered");
+});
+
+test("fetchWithRetry preserves caller cancellation during the body read", async () => {
+  const controller = new AbortController();
+  const reason = new Error("Canceled by caller");
+  const reading = Promise.withResolvers<void>();
+  let calls = 0;
+  const pending = fetchWithRetry(
+    "https://x.test",
+    { signal: controller.signal },
+    {
+      baseDelayMs: 0,
+      fetchImpl: (_input, init) => {
+        calls++;
+        const signal = init?.signal;
+        assert(signal);
+        return Promise.resolve(
+          new Response(
+            new ReadableStream(
+              {
+                pull(stream) {
+                  signal.addEventListener(
+                    "abort",
+                    () =>
+                      stream.error(new DOMException("Aborted", "AbortError")),
+                    { once: true },
+                  );
+                  reading.resolve();
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+          ),
+        );
+      },
+    },
+  );
+  await reading.promise;
+  controller.abort(reason);
+  await rejects(pending, (error) => error === reason);
+  deepStrictEqual(calls, 1);
 });
 
 test("isRetryableStatus - retries on 429 and 5xx only", () => {
@@ -193,7 +281,8 @@ test("fetchWithRetry - returns immediately on success without retrying", async (
     },
   );
   deepStrictEqual(calls, 1);
-  deepStrictEqual(res.status, 200);
+  assert(res.ok);
+  deepStrictEqual(res.body, "ok");
 });
 
 test("fetchWithRetry - retries 5xx then succeeds", async () => {
@@ -212,7 +301,7 @@ test("fetchWithRetry - retries 5xx then succeeds", async () => {
     },
   );
   deepStrictEqual(calls, 3); // 503, 503, 200
-  deepStrictEqual(res.status, 200);
+  assert(res.ok);
 });
 
 test("fetchWithRetry - does not retry a 404", async () => {
@@ -229,6 +318,7 @@ test("fetchWithRetry - does not retry a 404", async () => {
     },
   );
   deepStrictEqual(calls, 1);
+  assert(!res.ok);
   deepStrictEqual(res.status, 404);
 });
 
@@ -247,6 +337,7 @@ test("fetchWithRetry - returns the last response when retries are exhausted", as
     },
   );
   deepStrictEqual(calls, 3); // initial + 2 retries
+  assert(!res.ok);
   deepStrictEqual(res.status, 503);
 });
 
@@ -266,7 +357,7 @@ test("fetchWithRetry - retries network errors then succeeds", async () => {
     },
   );
   deepStrictEqual(calls, 2);
-  deepStrictEqual(res.status, 200);
+  assert(res.ok);
 });
 
 test("fetchWithRetry - rethrows after exhausting retries on persistent errors", async () => {

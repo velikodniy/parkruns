@@ -171,6 +171,48 @@ test("fetchEventCountryISOs falls back after malformed data or GraphQL errors", 
   }
 });
 
+test("fetchEventCountryISOs retries a failed GraphQL response body", async () => {
+  let calls = 0;
+  const isos = await fetchEventCountryISOs({
+    retryOptions: { baseDelayMs: 0 },
+    fetchImpl: () => {
+      if (++calls === 1) {
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull(stream) {
+                stream.error(new TypeError("Connection closed"));
+              },
+            }),
+          ),
+        );
+      }
+      return Promise.resolve(
+        Response.json({ data: { countries: [{ code: 97 }] } }),
+      );
+    },
+  });
+
+  deepStrictEqual(isos, ["gb"]);
+  deepStrictEqual(calls, 2);
+});
+
+test("lookupEventsById does not retry invalid JSON or schema", async () => {
+  for (const body of ["{", '{"data":{"events":null}}']) {
+    let calls = 0;
+    await rejects(() =>
+      lookupEventsById([{ id: 1, asOf: "2026-08-24" }], {
+        retryOptions: { baseDelayMs: 0 },
+        fetchImpl: () => {
+          calls++;
+          return Promise.resolve(new Response(body));
+        },
+      }),
+    );
+    deepStrictEqual(calls, 1);
+  }
+});
+
 test("fetchEventCountryISOs maps country codes to ISOs", async () => {
   const mockFetch: typeof fetch = () =>
     Promise.resolve(

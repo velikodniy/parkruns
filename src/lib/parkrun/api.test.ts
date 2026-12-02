@@ -42,7 +42,7 @@ test("parseAuthenticationResponse returns a validated token", () => {
 });
 
 test("private endpoints do not expose malformed response bytes", async (t) => {
-  t.mock.method(globalThis, "fetch", () =>
+  const fetchMock = t.mock.method(globalThis, "fetch", () =>
     Promise.resolve(new Response('private-response-value"')),
   );
   for (const [request, message] of [
@@ -59,6 +59,31 @@ test("private endpoints do not expose malformed response bytes", async (t) => {
       return true;
     });
   }
+  deepStrictEqual(fetchMock.mock.callCount(), 2);
+});
+
+test("authenticate retries a failed response body", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", () => {
+    if (++calls === 1) {
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            pull(stream) {
+              stream.error(new TypeError("Connection closed"));
+            },
+          }),
+        ),
+      );
+    }
+    return Promise.resolve(Response.json({ access_token: "test-token" }));
+  });
+  const token = await authenticate("1", "password", {
+    user: "client",
+    pass: "secret",
+  });
+  deepStrictEqual(token, "test-token");
+  deepStrictEqual(calls, 2);
 });
 
 test("private requests do not follow redirects", async (t) => {

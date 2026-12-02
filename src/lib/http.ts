@@ -1,8 +1,6 @@
 /**
- * Small fetch wrapper adding a per-attempt timeout and bounded retries with
- * exponential backoff. The data download talks to two external, occasionally
- * flaky services (the unofficial parkrun API and Open-Meteo); without this a
- * single transient 5xx or a hung socket fails the whole run.
+ * Fetch with a per-attempt timeout and bounded retries with exponential
+ * backoff. Transient network failures need not fail the whole data download.
  */
 
 export interface RetryOptions {
@@ -55,16 +53,20 @@ function reason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+type TextResponse =
+  | { ok: true; body: string }
+  | { ok: false; status: number; statusText: string };
+
 /**
- * Like fetch, but retries transient failures (network errors, timeouts, 429,
- * 5xx) with backoff. Non-retryable responses (incl. 4xx) are returned as-is for
- * the caller to handle. Throws the last error only after retries are exhausted.
+ * Fetch and read the successful response as text within one retry attempt.
+ * Return other statuses without reading their bodies. Decode and validate the
+ * text after this call so a bad payload does not trigger another request.
  */
 export async function fetchWithRetry(
   input: string | URL,
   init: RequestInit = {},
   options: RetryOptions = {},
-): Promise<Response> {
+): Promise<TextResponse> {
   const {
     retries = 3,
     timeoutMs = 30_000,
@@ -76,6 +78,7 @@ export async function fetchWithRetry(
 
   for (let attempt = 0; ; attempt++) {
     init.signal?.throwIfAborted();
+    let retryReason: string;
     try {
       const timeout = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
       const signal =
@@ -84,28 +87,25 @@ export async function fetchWithRetry(
           : (timeout ?? init.signal);
       const response = await fetchImpl(input, { ...init, signal });
 
-      if (isRetryableStatus(response.status) && attempt < retries) {
-        await response.body?.cancel().catch(() => {});
-        onRetry?.(attempt, `status ${response.status}`);
-        await delay(
-          retryDelayMs(attempt, baseDelayMs, maxDelayMs),
-          init.signal,
-        );
-        continue;
+      if (response.ok) {
+        const body = await response.text();
+        signal?.throwIfAborted();
+        return { ok: true, body };
       }
 
-      return response;
+      await response.body?.cancel().catch(() => {});
+      init.signal?.throwIfAborted();
+      const { status, statusText } = response;
+      if (!isRetryableStatus(status) || attempt >= retries) {
+        return { ok: false, status, statusText };
+      }
+      retryReason = `status ${status}`;
     } catch (error) {
       init.signal?.throwIfAborted();
-      if (attempt < retries) {
-        onRetry?.(attempt, reason(error));
-        await delay(
-          retryDelayMs(attempt, baseDelayMs, maxDelayMs),
-          init.signal,
-        );
-        continue;
-      }
-      throw error;
+      if (attempt >= retries) throw error;
+      retryReason = reason(error);
     }
+    onRetry?.(attempt, retryReason);
+    await delay(retryDelayMs(attempt, baseDelayMs, maxDelayMs), init.signal);
   }
 }

@@ -1,7 +1,11 @@
 import { deepStrictEqual } from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   clusterDates,
+  fetchWeatherForRuns,
   getWeatherKey,
   type OpenMeteoResponse,
   OpenMeteoResponseSchema,
@@ -96,4 +100,41 @@ test("OpenMeteoResponseSchema rejects mismatched hourly arrays", () => {
   response.hourly.weather_code.pop();
 
   deepStrictEqual(OpenMeteoResponseSchema.safeParse(response).success, false);
+});
+
+test("fetchWeatherForRuns retries a failed Open-Meteo response body", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "parkruns-weather-"));
+  const previousDirectory = process.cwd();
+  process.chdir(directory);
+  t.after(async () => {
+    process.chdir(previousDirectory);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", () => {
+    if (++calls === 1) {
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            pull(stream) {
+              stream.error(new TypeError("Connection closed"));
+            },
+          }),
+        ),
+      );
+    }
+    return Promise.resolve(Response.json(RESPONSE));
+  });
+
+  const coordinates: [number, number] = [51.5, -0.1];
+  const eventDate = "2026-05-09";
+  const observations = await fetchWeatherForRuns([{ coordinates, eventDate }]);
+  deepStrictEqual(observations.get(getWeatherKey(coordinates, eventDate)), {
+    temperatureC: 9,
+    weatherCode: 3,
+    windSpeedMs: 5,
+    windDirectionDeg: 190,
+  });
+  deepStrictEqual(calls, 2);
 });

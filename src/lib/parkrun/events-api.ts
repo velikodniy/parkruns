@@ -117,7 +117,7 @@ async function requestGraphQL<T>(
     );
   }
 
-  const envelope = GraphQLEnvelopeSchema.parse(await response.json());
+  const envelope = GraphQLEnvelopeSchema.parse(JSON.parse(response.body));
   if (envelope.errors?.length) {
     throw new Error(
       `parkrun-events API returned errors: ${envelope.errors

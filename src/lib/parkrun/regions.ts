@@ -43,7 +43,7 @@ export async function fetchRegion(
       );
       return null;
     }
-    const data = await resp.json();
+    const data = JSON.parse(resp.body);
 
     const iso2 = data.address?.["ISO3166-2-lvl4"] as string | undefined;
     if (iso2) return iso2.toLowerCase();

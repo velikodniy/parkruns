@@ -85,7 +85,7 @@ async function fetchWeatherForLocation(
       return null;
     }
 
-    const data = OpenMeteoResponseSchema.parse(await response.json());
+    const data = OpenMeteoResponseSchema.parse(JSON.parse(response.body));
     return weatherByDateAt9am(data);
   } catch (error) {
     console.error(
