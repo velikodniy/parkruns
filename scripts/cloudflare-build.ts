@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { writeTextFileAtomic } from "../src/lib/fs.ts";
+import { readProfileAsset } from "./profile-asset.ts";
 
 const CACHE_FILES = ["regions.json", "weather.json"] as const;
 type CacheFile = (typeof CACHE_FILES)[number];
@@ -137,7 +138,12 @@ export async function buildCloudflare({
   if (download !== 0) {
     throw new BuildError(`Download task failed (exit ${download}).`);
   }
-  return runTask("build", directory);
+  const build = await runTask("build", directory);
+  if (build !== 0) return build;
+  if (!readProfileAsset(`${directory}/dist/data.json`)) {
+    throw new BuildError("The build did not produce a valid dist/data.json.");
+  }
+  return 0;
 }
 
 function requireEnv(name: string): string {

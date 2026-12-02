@@ -11,7 +11,7 @@
     "download": "node --env-file-if-exists=.env scripts/download-data.ts",
     "dist": "npm run download && npm run build",
     "build:cloudflare": "node scripts/cloudflare-build.ts",
-    "deploy:assets": "wrangler pages deploy dist --project-name parkruns --branch main",
+    "deploy:assets": "node scripts/profile-asset.ts && wrangler pages deploy dist --project-name parkruns --branch main",
     "deploy:scheduler": "wrangler deploy --config worker/wrangler.jsonc",
     "publish:dist": "npm run dist && npm run deploy:assets",
     "wrangler": "wrangler",

@@ -26,6 +26,7 @@ import { buildCloudflare } from "./cloudflare-build.ts";
 
 const runFile = promisify(execFile);
 const REPO = new URL("../", import.meta.url);
+const PROFILE_FIXTURE = new URL("scripts/fixtures/profile.json", REPO);
 const KV_OPTIONS = {
   accountId: "test-account",
   namespaceId: "test-namespace",
@@ -127,8 +128,10 @@ async function assertBuildFailure(
   });
 }
 
-const BUILD_REGION_SITE =
-  'await fs.mkdir("dist"); await fs.copyFile("regions-result.json", "dist/data.json");';
+const BUILD_REGION_SITE = `
+await fs.mkdir("dist");
+await fs.copyFile(new URL(${JSON.stringify(PROFILE_FIXTURE.href)}), "dist/data.json");
+`;
 
 async function regionTasks(
   directory: string,
@@ -258,7 +261,7 @@ test("hosted and laptop publishers resolve and persist regions independently", a
     await regionTasks(retry, coordinates);
     strictEqual(await kv.run(retry), 0);
     await assertRegionResult(
-      `${retry}/dist/data.json`,
+      `${retry}/regions-result.json`,
       ["gb-eng", "gb-sct"],
       [],
     );
@@ -273,7 +276,7 @@ test("a recorded Nominatim 429 falls back to gb without persisting a region", as
 
     strictEqual(await kv.run(directory), 0);
     await assertRegionResult(
-      `${directory}/dist/data.json`,
+      `${directory}/regions-result.json`,
       ["gb-eng", "gb"],
       [CARDIFF],
     );
@@ -287,7 +290,7 @@ test("a recorded Nominatim 429 falls back to gb without persisting a region", as
     await regionTasks(`${directory}/retry`, [LONDON, CARDIFF]);
     strictEqual(await kv.run(`${directory}/retry`), 0);
     await assertRegionResult(
-      `${directory}/retry/dist/data.json`,
+      `${directory}/retry/regions-result.json`,
       ["gb-eng", "gb-sct"],
       [CARDIFF],
     );
@@ -408,6 +411,118 @@ test("an unreadable local cache prevents building without losing the other updat
   });
 });
 
+const INVALID_PROFILES = [
+  ["missing profile", null],
+  ["malformed JSON", "{private-marker"],
+  ["invalid schema", "{}"],
+] as const;
+
+test("hosted Pages refuses a missing or invalid output profile", async (t) => {
+  for (const [name, profile] of INVALID_PROFILES) {
+    await t.test(name, async () => {
+      await withTempDir(async (directory) => {
+        await mkdir(`${directory}/public`);
+        await copyFile(PROFILE_FIXTURE, `${directory}/public/data.json`);
+        const build =
+          profile === null
+            ? MARK_BUILD
+            : `await fs.mkdir("dist"); await fs.writeFile("dist/data.json", ${JSON.stringify(profile)});`;
+        await tasks(directory, MARK_DOWNLOAD, build);
+
+        await assertBuildFailure(
+          () => recordKv().run(directory),
+          "The build did not produce a valid dist/data.json.",
+        );
+      });
+    });
+  }
+});
+
+test("hosted Pages builds and validates the profile from the Rsbuild output", async () => {
+  await withTempDir(async (directory) => {
+    const project = JSON.parse(
+      await readFile(new URL("package.json", REPO), "utf8"),
+    );
+    project.scripts.download = 'node -e ""';
+    await writeFile(`${directory}/package.json`, JSON.stringify(project));
+    await linkProjectEntry(directory, "node_modules");
+    await linkProjectEntry(directory, "scripts");
+    await copyFile(
+      new URL("rsbuild.config.ts", REPO),
+      `${directory}/rsbuild.config.ts`,
+    );
+    await mkdir(`${directory}/src`);
+    await linkProjectEntry(directory, "src/theme.ts");
+    await writeFile(`${directory}/src/index.tsx`, "export {};\n");
+    await mkdir(`${directory}/public`);
+
+    const kv = recordKv();
+    strictEqual(await kv.run(directory), 1);
+    await assertAbsent(`${directory}/dist/data.json`);
+
+    await copyFile(PROFILE_FIXTURE, `${directory}/public/data.json`);
+    strictEqual(await kv.run(directory), 0);
+    strictEqual(
+      await readFile(`${directory}/dist/data.json`, "utf8"),
+      await readFile(PROFILE_FIXTURE, "utf8"),
+    );
+    match(
+      await readFile(`${directory}/dist/index.html`, "utf8"),
+      /Alex Runner — Parkrun Profile/,
+    );
+  });
+});
+
+async function linkProjectEntry(directory: string, entry: string) {
+  await symlink(fileURLToPath(new URL(entry, REPO)), `${directory}/${entry}`);
+}
+
+async function prepareLocalPublisher(directory: string) {
+  await copyFile(new URL("package.json", REPO), `${directory}/package.json`);
+  await linkProjectEntry(directory, "scripts");
+  const bin = `${directory}/node_modules/.bin`;
+  await mkdir(bin, { recursive: true });
+  await writeFile(
+    `${bin}/wrangler`,
+    '#!/bin/sh\nprintf "%s\\n" "$@" > uploaded\n',
+    { mode: 0o755 },
+  );
+}
+
+test("direct Pages upload requires a valid built profile, not a source profile", async (t) => {
+  await withTempDir(async (directory) => {
+    await prepareLocalPublisher(directory);
+    await mkdir(`${directory}/dist`);
+    const path = `${directory}/dist/data.json`;
+    const deploy = () =>
+      runFile("npm", ["run", "deploy:assets"], {
+        cwd: directory,
+        env: { PATH: process.env.PATH, HOME: directory },
+      });
+
+    for (const [name, profile] of INVALID_PROFILES) {
+      await t.test(name, async () => {
+        if (profile !== null) await writeFile(path, profile);
+        await rejects(deploy, (error) => {
+          ok(error instanceof Error);
+          ok("stderr" in error && typeof error.stderr === "string");
+          match(error.stderr, /Missing or invalid dist\/data\.json/);
+          ok(!error.stderr.includes("private-marker"));
+          return true;
+        });
+        await assertAbsent(`${directory}/uploaded`);
+      });
+    }
+
+    await copyFile(PROFILE_FIXTURE, path);
+    await deploy();
+    strictEqual(
+      await readFile(`${directory}/uploaded`, "utf8"),
+      "pages\ndeploy\ndist\n--project-name\nparkruns\n--branch\nmain\n",
+    );
+  });
+});
+
 test("local publish with missing credentials does not upload an old dist", async (t) => {
   const dotenvCredentials =
     "PARKRUN_ATHLETE_ID=123\nPARKRUN_PASSWORD=fixture-password\n";
@@ -422,26 +537,11 @@ test("local publish with missing credentials does not upload an old dist", async
   ] as const) {
     await t.test(name, async () => {
       await withTempDir(async (directory) => {
-        await copyFile(
-          new URL("package.json", REPO),
-          `${directory}/package.json`,
-        );
-        for (const entry of ["scripts", "src"]) {
-          await symlink(
-            fileURLToPath(new URL(entry, REPO)),
-            `${directory}/${entry}`,
-          );
-        }
+        await prepareLocalPublisher(directory);
         await writeFile(`${directory}/.env`, dotenv);
         await mkdir(`${directory}/dist`);
         await writeFile(`${directory}/dist/index.html`, "Previous build");
-        const bin = `${directory}/node_modules/.bin`;
-        await mkdir(bin, { recursive: true });
-        await writeFile(
-          `${bin}/wrangler`,
-          '#!/bin/sh\nprintf "%s\\n" "$@" > uploaded\n',
-          { mode: 0o755 },
-        );
+        await copyFile(PROFILE_FIXTURE, `${directory}/dist/data.json`);
         // Keep a broken credential guard from sending the fixture credentials.
         await writeFile(
           `${directory}/block-requests.mjs`,

@@ -20,4 +20,6 @@ jobs:
 
       - run: npm ci --include=dev
       - run: npm run verify
-      - run: npm run build
+      - run: |
+          cp scripts/fixtures/profile.json public/data.json
+          npm run build

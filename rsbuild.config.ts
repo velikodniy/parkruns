@@ -1,6 +1,6 @@
 import { defineConfig } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
-import fs from "node:fs";
+import { readProfileAsset } from "./scripts/profile-asset.ts";
 import { THEME_STORAGE_KEY } from "./src/theme.ts";
 
 const themeInitScript = `
@@ -19,13 +19,13 @@ const themeInitScript = `
 })();
 `;
 
-let athleteName = "";
-try {
-  const data = JSON.parse(fs.readFileSync("./public/data.json", "utf-8"));
-  athleteName = data?.athlete?.fullName ?? "";
-} catch (e) {
-  console.warn("Could not read athlete name from data.json", e);
+const profile = readProfileAsset("public/data.json");
+if (!profile) {
+  throw new Error(
+    "Missing or invalid public/data.json. Run npm run download or supply a valid profile before starting the dashboard.",
+  );
 }
+const athleteName = profile.athlete.fullName;
 
 const pageTitle = athleteName
   ? `${athleteName} — Parkrun Profile`
