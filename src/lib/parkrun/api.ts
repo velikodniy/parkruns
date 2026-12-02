@@ -177,20 +177,13 @@ export function parseRunStatsResponse(json: unknown): Map<string, number> {
       value.NumberRunners,
       "NumberRunners",
     );
-    stats.set(`${eventId}-${edition}`, finishers);
+    const key = `${eventId}-${edition}`;
+    if (stats.has(key)) {
+      throw new Error(`Duplicate run summary for event ${key}`);
+    }
+    stats.set(key, finishers);
   }
   return stats;
-}
-
-export function requireTotalFinishers(
-  stats: Map<string, number>,
-  key: string,
-): number {
-  const total = stats.get(key);
-  if (total === undefined) {
-    throw new Error(`Missing run summary for event ${key}`);
-  }
-  return total;
 }
 
 function parseTimeToSeconds(time: string): number {
@@ -331,15 +324,16 @@ export async function getRuns(
     // the end of pagination and silently truncating the run history.
     const results = parseResultsResponse(await response.json());
 
-    if (results.length === 0) return allRuns;
-
     for (const r of results) {
       const statsKey = `${Number(r.EventNumber)}-${Number(r.abstractId)}`;
       if (seenRuns.has(statsKey)) {
         throw new Error(`Duplicate run in results for event ${statsKey}`);
       }
+      const totalFinishers = runStats.get(statsKey);
+      if (totalFinishers === undefined) {
+        throw new Error(`Missing run summary for event ${statsKey}`);
+      }
       seenRuns.add(statsKey);
-      const totalFinishers = requireTotalFinishers(runStats, statsKey);
       allRuns.push({
         eventName: r.EventLongName,
         eventId: Number.parseInt(r.EventNumber),
@@ -357,7 +351,14 @@ export async function getRuns(
       });
     }
 
-    if (results.length < limit) return allRuns;
+    if (results.length < limit) {
+      if (seenRuns.size !== runStats.size) {
+        throw new Error(
+          `Incomplete run history: received ${seenRuns.size} of ${runStats.size} runs`,
+        );
+      }
+      return allRuns;
+    }
     offset += limit;
   }
 

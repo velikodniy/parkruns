@@ -6,7 +6,6 @@ import {
   parseAuthenticationResponse,
   parseResultsResponse,
   parseRunStatsResponse,
-  requireTotalFinishers,
 } from "./api.ts";
 
 function runResult(overrides: Record<string, unknown> = {}) {
@@ -38,8 +37,8 @@ test("parseAuthenticationResponse returns a validated token", () => {
 });
 
 async function withRunsApi(
-  rows: ReturnType<typeof runResult>[],
-  page: (offset: number) => ReturnType<typeof runResult>[],
+  rows: { EventNumber: unknown; abstractId: unknown }[],
+  page: (offset: number) => object[] | null | undefined,
   test: (offsets: number[]) => Promise<void>,
 ): Promise<void> {
   const originalFetch = globalThis.fetch;
@@ -100,6 +99,75 @@ test("getRuns stops when a full page is followed by an empty page", async () => 
   );
 });
 
+test("getRuns rejects a short page before all summaries are matched", async () => {
+  const rows = Array.from({ length: 101 }, (_, index) =>
+    runResult({ abstractId: String(index + 1) }),
+  );
+  await withRunsApi(
+    rows,
+    () => rows.slice(0, 90),
+    async (offsets) => {
+      await rejects(() => getRuns("test-token", 1), {
+        message: "Incomplete run history: received 90 of 101 runs",
+      });
+      deepStrictEqual(offsets, [0]);
+    },
+  );
+});
+
+test("getRuns reconciles summaries when the next page has no results", async () => {
+  const rows = Array.from({ length: 101 }, (_, index) =>
+    runResult({ abstractId: String(index + 1) }),
+  );
+  for (const finalPage of [[], undefined, null]) {
+    await withRunsApi(
+      rows,
+      (offset) => (offset === 0 ? rows.slice(0, 100) : finalPage),
+      async (offsets) => {
+        await rejects(() => getRuns("test-token", 1), {
+          message: "Incomplete run history: received 100 of 101 runs",
+        });
+        deepStrictEqual(offsets, [0, 100]);
+      },
+    );
+  }
+});
+
+test("getRuns accepts no results when there are no run summaries", async () => {
+  await withRunsApi(
+    [],
+    () => undefined,
+    async () => {
+      deepStrictEqual(await getRuns("test-token", 1), []);
+    },
+  );
+});
+
+test("getRuns rejects a result that does not match a summary", async () => {
+  await withRunsApi(
+    [runResult()],
+    () => [runResult({ abstractId: "679" })],
+    async () => {
+      await rejects(() => getRuns("test-token", 1), {
+        message: "Missing run summary for event 12-679",
+      });
+    },
+  );
+});
+
+test("getRuns rejects duplicate run summaries", async () => {
+  await withRunsApi(
+    [runResult(), runResult({ EventNumber: "012", abstractId: "0678" })],
+    () => [runResult()],
+    async (offsets) => {
+      await rejects(() => getRuns("test-token", 1), {
+        message: "Duplicate run summary for event 12-678",
+      });
+      deepStrictEqual(offsets, []);
+    },
+  );
+});
+
 test("getRuns rejects repeated pages", async () => {
   const rows = Array.from({ length: 100 }, (_, index) =>
     runResult({ abstractId: String(index + 1) }),
@@ -119,10 +187,10 @@ test("getRuns rejects repeated pages", async () => {
 });
 
 test("getRuns rejects duplicates within a page", async () => {
-  const rows = [runResult(), runResult()];
+  const row = runResult();
   await withRunsApi(
-    rows,
-    () => rows,
+    [row],
+    () => [row, row],
     async () => {
       await rejects(
         () => getRuns("test-token", 1),
@@ -293,14 +361,5 @@ test("parseRunStatsResponse rejects invalid finisher totals", () => {
       }),
     (error) =>
       error instanceof Error && error.message.includes("invalid NumberRunners"),
-  );
-});
-
-test("requireTotalFinishers rejects a missing run summary", () => {
-  throws(
-    () => requireTotalFinishers(new Map(), "12-678"),
-    (error) =>
-      error instanceof Error &&
-      error.message.includes("Missing run summary for event 12-678"),
   );
 });
