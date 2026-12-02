@@ -1,5 +1,5 @@
 import { Box, ScrollArea, Table, Text } from "@mantine/core";
-import { formatPace, formatTime } from "../format.ts";
+import { formatPace, formatTime, formatTopPercent } from "../format.ts";
 import { CountryFlag } from "./CountryFlag.tsx";
 import { WeatherBadge } from "./WeatherBadge.tsx";
 import { getMedalHighlightStyle, MedalIcon } from "./MedalIcon.tsx";
@@ -154,9 +154,9 @@ export function RunsTable({ items, medalRanks }: Props) {
                     }
                     secondary={`${getGenderSymbol(
                       run.ageCategory,
-                    )}\u00A0${run.genderPosition} · Top\u00A0${Math.round(
+                    )}\u00A0${run.genderPosition} · ${formatTopPercent(
                       (run.position / run.totalFinishers) * 100,
-                    )}\u00A0%`}
+                    )}`}
                   />
                 </Table.Td>
 

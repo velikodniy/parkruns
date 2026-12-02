@@ -1,6 +1,6 @@
 import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 import type { Run } from "../types.ts";
-import { formatPace, formatTime } from "../format.ts";
+import { formatPace, formatTime, formatTopPercent } from "../format.ts";
 import { CountryFlag } from "./CountryFlag.tsx";
 import { WeatherBadge } from "./WeatherBadge.tsx";
 import { getMedalHighlightStyle, MedalIcon } from "./MedalIcon.tsx";
@@ -16,7 +16,7 @@ interface Props {
 
 export function RunCard({ run, medalRank, previousAgeGrade }: Props) {
   const delta = formatDelta(run.ageGrade, previousAgeGrade);
-  const topPercent = Math.round((run.position / run.totalFinishers) * 100);
+  const topPercent = (run.position / run.totalFinishers) * 100;
   const genderSymbol = getGenderSymbol(run.ageCategory);
 
   return (
@@ -84,7 +84,7 @@ export function RunCard({ run, medalRank, previousAgeGrade }: Props) {
             style={{ fontVariantNumeric: "tabular-nums" }}
           >
             {run.position}/{run.totalFinishers} · {genderSymbol}
-            {run.genderPosition} · Top {topPercent}%
+            {run.genderPosition} · {formatTopPercent(topPercent)}
           </Text>
         </Stack>
 

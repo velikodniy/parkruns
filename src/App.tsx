@@ -23,7 +23,7 @@ import {
   StatsCard,
   ThemeToggle,
 } from "./components/index.ts";
-import { formatPace, formatTime } from "./format.ts";
+import { formatPace, formatTime, formatTopPercent } from "./format.ts";
 import { nextRunMilestone } from "./stats.ts";
 import {
   getCountryName,
@@ -170,7 +170,7 @@ export function App() {
         />
         <StatsCard
           label="Best Top %"
-          value={`Top ${Math.round(stats.bestTopPercent)}%`}
+          value={formatTopPercent(stats.bestTopPercent)}
           secondary={
             stats.bestTopPercentRun
               ? `${stats.bestTopPercentRun.position}\u00A0/\u00A0${stats.bestTopPercentRun.totalFinishers}`

@@ -1,6 +1,6 @@
 import { deepStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { formatPace, formatTime } from "./format.ts";
+import { formatPace, formatTime, formatTopPercent } from "./format.ts";
 
 test("formatTime - formats seconds correctly", () => {
   deepStrictEqual(formatTime(1200), "20:00");
@@ -31,4 +31,11 @@ test("formatPace - handles rounding without producing m:60", () => {
 test("formatPace - custom distance", () => {
   deepStrictEqual(formatPace(600, 2), "5:00/km");
   deepStrictEqual(formatPace(3000, 10), "5:00/km");
+});
+
+test("top percentages distinguish sub-1% finishes from 1% and last place", () => {
+  deepStrictEqual(formatTopPercent(0.2), "Top <1%");
+  deepStrictEqual(formatTopPercent(1), "Top 1%");
+  deepStrictEqual(formatTopPercent(32.8), "Top 33%");
+  deepStrictEqual(formatTopPercent(100), "Top 100%");
 });

@@ -17,3 +17,7 @@ export function formatPace(seconds: number, distanceKm = 5): string {
   const secs = totalSecs % 60;
   return `${mins}:${secs.toString().padStart(2, "0")}/km`;
 }
+
+export function formatTopPercent(percent: number): string {
+  return percent < 1 ? "Top <1%" : `Top ${Math.round(percent)}%`;
+}
