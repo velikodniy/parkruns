@@ -53,14 +53,32 @@ function reason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+class RedirectError extends Error {
+  constructor(input: string | URL, response: Response) {
+    const source = URL.parse(response.url || input);
+    const endpoint = source
+      ? `${source.origin}${source.pathname}`
+      : "unavailable";
+    const location = response.headers.get("location");
+    const origin = location
+      ? URL.parse(location, source ?? undefined)?.origin
+      : undefined;
+    const destination = origin && origin !== "null" ? origin : "unavailable";
+    super(
+      `Request to ${endpoint} redirected (${response.status}); destination origin: ${destination}`,
+    );
+  }
+}
+
 type TextResponse =
   | { ok: true; body: string }
   | { ok: false; status: number; statusText: string };
 
 /**
  * Fetch and read the successful response as text within one retry attempt.
- * Return other statuses without reading their bodies. Decode and validate the
- * text after this call so a bad payload does not trigger another request.
+ * Reject redirects without following or retrying them. Return other statuses
+ * without reading their bodies. Decode and validate the text after this call
+ * so a bad payload does not trigger another request.
  */
 export async function fetchWithRetry(
   input: string | URL,
@@ -85,7 +103,11 @@ export async function fetchWithRetry(
         timeout && init.signal
           ? AbortSignal.any([init.signal, timeout])
           : (timeout ?? init.signal);
-      const response = await fetchImpl(input, { ...init, signal });
+      const response = await fetchImpl(input, {
+        ...init,
+        redirect: "manual",
+        signal,
+      });
 
       if (response.ok) {
         const body = await response.text();
@@ -96,13 +118,16 @@ export async function fetchWithRetry(
       await response.body?.cancel().catch(() => {});
       init.signal?.throwIfAborted();
       const { status, statusText } = response;
+      if (status >= 300 && status < 400) {
+        throw new RedirectError(input, response);
+      }
       if (!isRetryableStatus(status) || attempt >= retries) {
         return { ok: false, status, statusText };
       }
       retryReason = `status ${status}`;
     } catch (error) {
       init.signal?.throwIfAborted();
-      if (attempt >= retries) throw error;
+      if (error instanceof RedirectError || attempt >= retries) throw error;
       retryReason = reason(error);
     }
     onRetry?.(attempt, retryReason);

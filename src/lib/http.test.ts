@@ -1,4 +1,7 @@
 import assert, { deepStrictEqual, rejects } from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fetchWithRetry, isRetryableStatus, retryDelayMs } from "./http.ts";
 
@@ -320,6 +323,78 @@ test("fetchWithRetry - does not retry a 404", async () => {
   deepStrictEqual(calls, 1);
   assert(!res.ok);
   deepStrictEqual(res.status, 404);
+});
+
+test("fetchWithRetry does not replay a POST after a cross-origin redirect", async (t) => {
+  let targetRequests = 0;
+  const target = createServer((request, reply) => {
+    targetRequests++;
+    request.resume();
+    reply.end("unexpected");
+  });
+  await once(target.listen(0, "127.0.0.1"), "listening");
+  t.after(() => target[Symbol.asyncDispose]());
+  const targetOrigin = `http://127.0.0.1:${(target.address() as AddressInfo).port}`;
+
+  const requests: string[] = [];
+  const source = createServer((request, reply) => {
+    requests.push(request.method ?? "");
+    request.resume();
+    reply
+      .writeHead(307, { Location: `${targetOrigin}/target?token=target-token` })
+      .end();
+  });
+  await once(source.listen(0, "127.0.0.1"), "listening");
+  t.after(() => source[Symbol.asyncDispose]());
+  const endpoint = `http://127.0.0.1:${(source.address() as AddressInfo).port}/archive`;
+
+  await rejects(
+    fetchWithRetry(
+      `${endpoint}?token=source-token`,
+      { method: "POST", body: "synthetic POST data", redirect: "follow" },
+      FAST,
+    ),
+    {
+      message: `Request to ${endpoint} redirected (307); destination origin: ${targetOrigin}`,
+    },
+  );
+  deepStrictEqual(requests, ["POST"]);
+  deepStrictEqual(targetRequests, 0);
+});
+
+test("fetchWithRetry discards redirect bodies and reports unavailable origins safely", async () => {
+  for (const headers of [
+    undefined,
+    { Location: "http://[?token=target-token" },
+  ]) {
+    let canceled = false;
+    await rejects(
+      fetchWithRetry(
+        "https://source-user:source-password@source.test/download?token=source-token",
+        {},
+        {
+          ...FAST,
+          fetchImpl: () =>
+            Promise.resolve(
+              new Response(
+                new ReadableStream({
+                  cancel() {
+                    canceled = true;
+                  },
+                }),
+                { status: 307, headers },
+              ),
+            ),
+          onRetry: () => assert.fail("Redirect was retried"),
+        },
+      ),
+      {
+        message:
+          "Request to https://source.test/download redirected (307); destination origin: unavailable",
+      },
+    );
+    assert(canceled);
+  }
 });
 
 test("fetchWithRetry - returns the last response when retries are exhausted", async () => {

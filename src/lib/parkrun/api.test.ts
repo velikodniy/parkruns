@@ -95,24 +95,28 @@ test("private requests do not follow redirects", async (t) => {
       reply.end('{"access_token":"unexpected"}');
       return;
     }
-    reply.writeHead(307, { Location: "/redirect-target" }).end();
+    reply
+      .writeHead(307, { Location: "/redirect-target?token=redirect-token" })
+      .end();
   });
   await once(server.listen(0, "127.0.0.1"), "listening");
   try {
     const originalFetch = globalThis.fetch;
     const { port } = server.address() as AddressInfo;
+    const origin = `http://127.0.0.1:${port}`;
     t.mock.method(globalThis, "fetch", (input: string, init: RequestInit) => {
       const { pathname, search } = new URL(input);
-      const target = `http://127.0.0.1:${port}${pathname}${search}`;
-      return originalFetch(target, init);
+      return originalFetch(`${origin}${pathname}${search}`, init);
     });
 
     await rejects(
       () => authenticate("1", "password", { user: "client", pass: "secret" }),
-      { message: "API request redirected: 307" },
+      {
+        message: `Request to ${origin}/user_auth.php redirected (307); destination origin: ${origin}`,
+      },
     );
     await rejects(() => getAthlete("test-token", 1), {
-      message: "API request redirected: 307",
+      message: `Request to ${origin}/v1/athletes/1 redirected (307); destination origin: ${origin}`,
     });
     deepStrictEqual(requests, ["POST /user_auth.php", "GET /v1/athletes/1"]);
   } finally {

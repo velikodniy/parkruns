@@ -15,7 +15,7 @@ export function useProfileData(): UseProfileDataResult {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/data.json", { signal: controller.signal })
+    fetch("/data.json", { signal: controller.signal, redirect: "error" })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
