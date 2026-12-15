@@ -104,23 +104,13 @@ export function AgeGradeChart({
           .attr("height", hitboxHeight)
           .attr("fill", "transparent")
           .attr("cursor", "pointer")
-          .on("mouseover", (event: MouseEvent) => {
+          .on("pointerenter", (event: PointerEvent) => {
             showTooltip(tooltip, event, [
               { text: `${band.label} · ${band.description}`, bold: true },
               { text: "WMA age-grading standard" },
             ]);
           })
-          .on("mouseout", () => hideTooltip(tooltip))
-          .on("touchstart", (event: TouchEvent) => {
-            event.preventDefault();
-            const touch = event.touches[0];
-            if (!touch) return;
-            showTooltip(tooltip, touch, [
-              { text: `${band.label} · ${band.description}`, bold: true },
-              { text: "WMA age-grading standard" },
-            ]);
-          })
-          .on("touchend", () => hideTooltip(tooltip));
+          .on("pointerleave pointercancel", () => hideTooltip(tooltip));
       }
 
       renderXAxis(g, x, innerHeight, innerWidth, colors);
