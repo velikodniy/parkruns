@@ -51,6 +51,8 @@ const NAMES: Record<string, string> = {
   im: "Isle of Man",
   gi: "Gibraltar",
   fk: "Falkland Islands",
+  ky: "Cayman Islands",
+  sh: "Saint Helena",
 };
 
 const GB_REGIONS = new Set([
@@ -63,6 +65,8 @@ const GB_REGIONS = new Set([
   "im",
   "gi",
   "fk",
+  "ky",
+  "sh",
 ]);
 
 export function isGbRegion(iso: string): boolean {

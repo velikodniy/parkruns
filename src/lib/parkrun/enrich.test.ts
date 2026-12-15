@@ -1,6 +1,7 @@
 import { deepStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
 import type { Run, Weather } from "../../types.ts";
+import { getCountryName, getUnvisitedEventCountryISOs } from "./countries.ts";
 import type { ContextualRun, EventContext } from "./event-context.ts";
 import { type EnrichmentData, enrichRuns } from "./enrich.ts";
 import { getRegionKey } from "./regions.ts";
@@ -92,6 +93,26 @@ test("enrichRuns - refines a GB country to its region", () => {
   const [enriched] = enrichRuns([contextual], data);
 
   deepStrictEqual(enriched.countryISO, "gb-sct");
+});
+
+test("GB-organized overseas events credit GB but display the territory", () => {
+  const context = contextualRun({}, { countryISO: "gb" });
+  for (const [region, iso, name] of [
+    ["ky", "ky", "Cayman Islands"],
+    ["sh", "sh", "Saint Helena"],
+    ["sh-hl", "sh", "Saint Helena"],
+  ]) {
+    const [run] = enrichRuns([context], {
+      weather: new Map(),
+      regions: new Map([[getRegionKey(context.event.coordinates!), region]]),
+    });
+    deepStrictEqual(run.countryISO, iso);
+    deepStrictEqual(getCountryName(iso), name);
+    deepStrictEqual(
+      getUnvisitedEventCountryISOs(["gb", "ie"], [run.countryISO!]),
+      ["ie"],
+    );
+  }
 });
 
 test("enrichRuns - keeps 'gb' when no region match exists", () => {

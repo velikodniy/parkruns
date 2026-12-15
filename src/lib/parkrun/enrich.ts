@@ -21,8 +21,11 @@ function enrichRun(contextualRun: ContextualRun, data: EnrichmentData): Run {
   // For GB events, refine the country code to a region (e.g. "gb-sct").
   let countryISO = event.countryISO;
   if (countryISO === "gb" && event.coordinates) {
-    countryISO =
-      data.regions.get(getRegionKey(event.coordinates)) ?? countryISO;
+    const region = data.regions.get(getRegionKey(event.coordinates));
+    // Use home-nation flags within GB, but territory flags for subdivisions
+    // elsewhere (e.g. SH-HL is Saint Helena).
+    if (region)
+      countryISO = region.startsWith("gb-") ? region : region.split("-")[0];
   }
 
   return {
