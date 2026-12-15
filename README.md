@@ -46,7 +46,9 @@ Keep credentials out of the profile and the `public/` directory.
 
 ## Publishing
 
-Cloudflare Pages runs `npm run build:cloudflare` to download a fresh profile and
-build the site. To download, build, and deploy from the current checkout, run
-`npm run publish:dist`. To upload an already built site, run `npm run deploy:assets`.
-Both the hosted build and the direct upload require a valid `dist/data.json`.
+Vercel releases `main` automatically. Production builds use a private Vercel
+Blob cache. A private schedule requests a rebuild every Saturday in the
+15-minute window starting at 12:00 UTC.
+
+To request a manual rebuild, run `vercel schedules invoke refresh` from the
+linked project with an authorized account.

@@ -2,13 +2,18 @@
 node_modules/
 dist/
 
+# Editor settings
+.vscode/
+
 # User data
 public/data.json
 
 # Cache
 .cache/
-.wrangler/
+/.vercel/
 
 # Local credentials
 .env
+.env.*
 .dev.vars
+.dev.vars.*
