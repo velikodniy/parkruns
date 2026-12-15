@@ -410,6 +410,33 @@ test("parseAthleteResponse does not expose PII in validation errors", () => {
   );
 });
 
+test("getAthlete rejects responses without exactly one matching athlete", async (t) => {
+  for (const [name, ids] of [
+    ["a different athlete", ["2"]],
+    ["multiple athletes", ["1", "2"]],
+    ["duplicate requested athletes", ["1", "1"]],
+  ] as const) {
+    await t.test(name, async (t) => {
+      t.mock.method(globalThis, "fetch", () =>
+        Promise.resolve(
+          Response.json({
+            data: {
+              Athletes: ids.map((AthleteID) => ({
+                AthleteID,
+                FirstName: "Test",
+                LastName: "Athlete",
+              })),
+            },
+          }),
+        ),
+      );
+      await rejects(() => getAthlete("test-token", 1), {
+        message: "Unexpected athlete response",
+      });
+    });
+  }
+});
+
 test("parseResultsResponse validates date-only run results", () => {
   deepStrictEqual(parseResultsResponse({ data: { Results: [runResult()] } }), [
     {

@@ -74,7 +74,7 @@ const AthleteResponseSchema = z.object({
           HomeRunName: z.string().nullish(),
         }),
       )
-      .min(1),
+      .length(1),
   }),
 });
 
@@ -294,7 +294,9 @@ export async function getAthlete(
     },
   );
 
-  return parseAthleteResponse(json);
+  const athlete = parseAthleteResponse(json);
+  if (athlete.id !== athleteId) throw new Error(ATHLETE_RESPONSE_ERROR);
+  return athlete;
 }
 
 async function getRunStats(
