@@ -2,7 +2,7 @@ import { useCallback, useId, useState } from "react";
 import { SegmentedControl } from "@mantine/core";
 import * as d3 from "d3";
 import type { ChartProps } from "../types.ts";
-import { formatPace, formatTime } from "../format.ts";
+import { formatPace, formatTime, PARKRUN_DISTANCE_KM } from "../format.ts";
 import { type ChartRenderer, useD3Chart } from "../hooks/useD3Chart.ts";
 import {
   attachTooltipHandlers,
@@ -64,10 +64,15 @@ export function FinishTimeChart({
 
       const y = d3.scaleLinear().domain(domain).range([innerHeight, 0]);
 
-      renderXAxis(g, x, innerHeight, innerWidth, colors, {
-        tickFormat: d3.utcFormat("%b '%y"),
-      });
-      renderYAxis(g, y, colors, (d) => formatMetric(d as number));
+      renderXAxis(g, x, innerHeight, innerWidth, colors);
+      // One second per kilometre spans five seconds on the finish-time scale.
+      renderYAxis(
+        g,
+        y,
+        colors,
+        (d) => formatMetric(+d),
+        metric === "pace" ? PARKRUN_DISTANCE_KM : 1,
+      );
 
       svg
         .append("defs")

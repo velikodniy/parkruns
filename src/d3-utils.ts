@@ -38,33 +38,22 @@ export function createTimeXScale(
   return d3.scaleUtc().domain(extent).range([0, innerWidth]);
 }
 
-export interface XAxisOptions {
-  /** Custom tick formatter */
-  tickFormat?: (d: Date) => string;
-  /** Padding between tick and label (default: 8) */
-  tickPadding?: number;
-  /** Target pixel spacing per tick (default: 80) */
-  tickSpacing?: number;
-}
-
 export function renderXAxis(
   g: d3.Selection<SVGGElement, unknown, null, undefined>,
-  scale: d3.AxisScale<Date>,
+  scale: d3.ScaleTime<number, number>,
   innerHeight: number,
   innerWidth: number,
   colors: ChartColors,
-  options: XAxisOptions = {},
 ): void {
-  const { tickFormat, tickPadding = 8, tickSpacing = 80 } = options;
-  const tickCount = Math.max(
-    2,
-    Math.min(10, Math.floor(innerWidth / tickSpacing)),
-  );
-
-  const axis = d3.axisBottom(scale).ticks(tickCount).tickPadding(tickPadding);
-  if (tickFormat) {
-    axis.tickFormat(tickFormat);
-  }
+  const count = Math.max(2, Math.min(10, Math.floor(innerWidth / 80)));
+  // Runs have calendar dates, not times. Drop intraday ticks on short ranges.
+  const ticks = scale.ticks(count).filter((date) => date.getUTCHours() === 0);
+  const showDays = ticks.length < 2 || d3.utcDay.count(ticks[0], ticks[1]) < 28;
+  const axis = d3
+    .axisBottom<Date>(scale)
+    .tickValues(ticks)
+    .tickFormat(d3.utcFormat(showDays ? "%d %b" : "%b '%y"))
+    .tickPadding(8);
 
   g.append("g")
     .attr("transform", `translate(0,${innerHeight})`)
@@ -74,13 +63,14 @@ export function renderXAxis(
 
 export function renderYAxis(
   g: d3.Selection<SVGGElement, unknown, null, undefined>,
-  scale: d3.AxisScale<d3.NumberValue>,
+  scale: d3.ScaleLinear<number, number>,
   colors: ChartColors,
-  tickFormat?: (d: d3.NumberValue) => string,
+  tickFormat: (d: d3.NumberValue) => string,
+  minTickStep = 1,
 ): void {
-  const axis = tickFormat
-    ? d3.axisLeft(scale).tickFormat(tickFormat)
-    : d3.axisLeft(scale);
+  const [min, max] = scale.domain();
+  const count = Math.min(10, Math.floor((max - min) / minTickStep));
+  const axis = d3.axisLeft(scale).ticks(count).tickFormat(tickFormat);
   g.append("g").call(axis).attr("color", colors.axis);
 }
 

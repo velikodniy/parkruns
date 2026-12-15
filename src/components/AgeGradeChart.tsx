@@ -123,9 +123,7 @@ export function AgeGradeChart({
           .on("touchend", () => hideTooltip(tooltip));
       }
 
-      renderXAxis(g, x, innerHeight, innerWidth, colors, {
-        tickFormat: d3.utcFormat("%b '%y"),
-      });
+      renderXAxis(g, x, innerHeight, innerWidth, colors);
       renderYAxis(g, y, colors, (d) => `${d}%`);
 
       renderRunLine(g, chartData.runs, x, y, (d) => d.ageGrade, colors.primary);

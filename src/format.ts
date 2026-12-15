@@ -11,7 +11,12 @@ export function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function formatPace(seconds: number, distanceKm = 5): string {
+export const PARKRUN_DISTANCE_KM = 5;
+
+export function formatPace(
+  seconds: number,
+  distanceKm = PARKRUN_DISTANCE_KM,
+): string {
   const totalSecs = Math.round(seconds / distanceKm);
   const mins = Math.floor(totalSecs / 60);
   const secs = totalSecs % 60;
