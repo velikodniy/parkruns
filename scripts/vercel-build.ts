@@ -3,6 +3,10 @@ import { readFile, realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { writeTextFileAtomic } from "../src/lib/fs.ts";
+import {
+  DownloadConfigError,
+  readDownloadConfig,
+} from "../src/lib/parkrun/download-config.ts";
 import { readProfileAsset } from "./profile-asset.ts";
 
 const CACHE_FILES = ["regions.json", "weather.json"] as const;
@@ -55,10 +59,7 @@ async function buildVercel(): Promise<number> {
     throw new BuildError("The Vercel build requires production.");
   }
   requireEnv("BLOB_STORE_ID");
-  requireEnv("PARKRUN_ATHLETE_ID");
-  requireEnv("PARKRUN_PASSWORD");
-  requireEnv("PARKRUN_CLIENT_ID");
-  requireEnv("PARKRUN_CLIENT_SECRET");
+  readDownloadConfig(process.env);
   requireEnv("DEPLOY_HOOK_URL");
 
   const directory = await realpath(
@@ -124,7 +125,9 @@ if (import.meta.main) {
     process.exitCode = await buildVercel();
   } catch (error) {
     console.error(
-      error instanceof BuildError ? error.message : "Vercel build failed.",
+      error instanceof BuildError || error instanceof DownloadConfigError
+        ? error.message
+        : "Vercel build failed.",
     );
     process.exitCode = 1;
   }

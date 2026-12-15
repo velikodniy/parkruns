@@ -20,13 +20,6 @@ export type AccessToken = string;
 const API_BASE = "https://api.parkrun.com";
 const USER_AGENT = "parkrun/1.2.7 CFNetwork/1121.2.2 Darwin/19.3.0";
 
-function getClientCredentials(): { user: string; pass: string } {
-  return {
-    user: process.env.PARKRUN_CLIENT_ID ?? "",
-    pass: process.env.PARKRUN_CLIENT_SECRET ?? "",
-  };
-}
-
 const PositiveIntegerStringSchema = z.string().refine((value) => {
   if (!/^\d+$/.test(value)) return false;
   const parsed = Number(value);
@@ -257,13 +250,13 @@ async function apiRequest(
 }
 
 export async function authenticate(
-  athleteId: string,
+  username: string,
   password: string,
-  credentials = getClientCredentials(),
+  credentials: { user: string; pass: string },
 ): Promise<AccessToken> {
   const params = new URLSearchParams({
-    username: athleteId,
-    password: password,
+    username,
+    password,
     scope: "app",
     grant_type: "password",
   });

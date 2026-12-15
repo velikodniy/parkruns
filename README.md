@@ -40,9 +40,12 @@ PARKRUN_CLIENT_ID=xxx
 PARKRUN_CLIENT_SECRET=xxx
 ```
 
-Run `npm run download` to write `public/data.json`. Shell variables take
-precedence over `.env`. Only the downloader needs parkrun credentials. The
-browser reads the generated profile, which is public on the deployed site.
+Use a positive numeric athlete ID, with or without the `A` prefix. The
+downloader checks all four settings before login. Shell variables take
+precedence over `.env`. Run `npm run download` to write `public/data.json`.
+
+Only the downloader needs parkrun credentials. The browser reads the
+generated profile, which is public on the deployed site.
 Keep credentials out of the profile and the `public/` directory.
 
 ## Publishing

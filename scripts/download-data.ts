@@ -9,30 +9,20 @@ import { resolveRegions } from "../src/lib/parkrun/regions.ts";
 import { writeTextFileAtomic } from "../src/lib/fs.ts";
 import { fetchWeatherForRuns } from "../src/lib/parkrun/weather.ts";
 import { buildProfile } from "../src/lib/parkrun/profile.ts";
+import { readDownloadConfig } from "../src/lib/parkrun/download-config.ts";
 
-const ATHLETE_ID = process.env.PARKRUN_ATHLETE_ID;
-const PASSWORD = process.env.PARKRUN_PASSWORD;
-
-if (!ATHLETE_ID || !PASSWORD) {
-  console.error(
-    "PARKRUN_ATHLETE_ID and PARKRUN_PASSWORD environment variables are required",
+async function downloadData(): Promise<void> {
+  const { username, athleteId, password, credentials } = readDownloadConfig(
+    process.env,
   );
-  process.exit(1);
-}
+  console.log("Authenticating...");
+  const accessToken = await authenticate(username, password, credentials);
 
-async function downloadData(
-  athleteId: string,
-  password: string,
-): Promise<void> {
-  console.log(`Authenticating as ${athleteId}...`);
-  const accessToken = await authenticate(athleteId, password);
-
-  const numericId = Number.parseInt(athleteId.replace(/^A/i, ""));
-  console.log(`Fetching athlete ${numericId}...`);
-  const athlete = await getAthlete(accessToken, numericId);
+  console.log(`Fetching athlete ${athleteId}...`);
+  const athlete = await getAthlete(accessToken, athleteId);
 
   console.log("Fetching runs...");
-  const runs = await getRuns(accessToken, numericId);
+  const runs = await getRuns(accessToken, athleteId);
 
   console.log("Resolving events from archive...");
   const resolveEventContext = await resolveEventContexts(runs, {
@@ -61,7 +51,7 @@ async function downloadData(
   console.log(`Written ${runs.length} runs to ${outputPath}`);
 }
 
-downloadData(ATHLETE_ID, PASSWORD).catch((err: Error) => {
+downloadData().catch((err: Error) => {
   console.error("Failed:", err.message);
   process.exitCode = 1;
 });
