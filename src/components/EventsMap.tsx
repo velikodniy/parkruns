@@ -1,3 +1,4 @@
+import { Text } from "@mantine/core";
 import { useEffect, useMemo } from "react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -39,7 +40,7 @@ export function EventsMap({ runs, height = 400 }: EventsMapProps) {
   const events = useMemo(() => buildVisitedEvents(runs), [runs]);
 
   if (events.length === 0) {
-    return null;
+    return <Text c="dimmed">No locations available for these events.</Text>;
   }
 
   return (
