@@ -1,5 +1,9 @@
 import { deepStrictEqual } from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { readProfileAsset } from "../scripts/profile-asset.ts";
 import { RunSchema, WeatherSchema } from "./types.ts";
 
 const validRun = {
@@ -17,6 +21,33 @@ const validRun = {
   wasPb: false,
   wasFirstVisit: false,
 };
+
+test("public assets reject extra fields at every level", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "parkruns-asset-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "data.json");
+  const fixture = readProfileAsset("scripts/fixtures/profile.json")!;
+  const weather = {
+    temperatureC: 9,
+    weatherCode: 3,
+    windSpeedMs: 5,
+    windDirectionDeg: 180,
+  };
+  const run = { ...validRun, weather };
+  const profile = { ...fixture, runs: [run] };
+  await writeFile(path, JSON.stringify(profile));
+  deepStrictEqual(readProfileAsset(path), profile);
+
+  for (const extra of [
+    { access_token: "private" },
+    { athlete: { ...fixture.athlete, eMailID: "private@example.com" } },
+    { runs: [{ ...run, DOB: "private" }] },
+    { runs: [{ ...run, weather: { ...weather, Postcode: "private" } }] },
+  ]) {
+    await writeFile(path, JSON.stringify({ ...profile, ...extra }));
+    deepStrictEqual(readProfileAsset(path), null);
+  }
+});
 
 test("RunSchema accepts record-setting age grades above 100%", () => {
   deepStrictEqual(

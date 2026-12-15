@@ -9,7 +9,9 @@ export const AthleteSchema = z.object({
   homeRunShortName: z.string().nullable().optional(),
 });
 
-export const WeatherSchema = z.object({
+// Rsbuild copies saved profiles verbatim. Reject undeclared fields throughout
+// the public asset instead of silently stripping them from the parsed value.
+export const WeatherSchema = z.strictObject({
   temperatureC: z.number().finite(),
   weatherCode: z.number().finite(),
   windSpeedMs: z.number().finite(),
@@ -17,7 +19,7 @@ export const WeatherSchema = z.object({
 });
 
 export const RunSchema = z
-  .object({
+  .strictObject({
     eventName: z.string().min(1),
     eventId: z.number().int().positive(),
     eventEdition: z.number().int().positive(),
@@ -42,11 +44,11 @@ export const RunSchema = z
     message: "Finish position exceeds the number of finishers",
   });
 
-export const ProfileSchema = z.object({
+export const ProfileSchema = z.strictObject({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),
   eventCountries: z.array(z.string().length(2)).default([]),
-  athlete: z.object({
+  athlete: z.strictObject({
     id: z.number(),
     fullName: z.string(),
     clubName: z.string().nullable(),

@@ -15,8 +15,9 @@ npm ci
 
 A clean checkout does not include `public/data.json`. Before starting the dev
 server or building the site, run `npm run download` (see below) or copy a saved
-profile to `public/data.json`. For local checks without credentials, use the
-synthetic fixture:
+profile to `public/data.json`. The site publishes that file unchanged. Builds
+reject extra fields, including fields inside athlete, run, and weather records.
+For local checks without credentials, use the synthetic fixture:
 
 ```bash
 cp scripts/fixtures/profile.json public/data.json
