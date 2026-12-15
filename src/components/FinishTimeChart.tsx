@@ -25,10 +25,12 @@ const MEDAL_LABEL_MIN_GAP = 12;
 const MEDAL_GLYPHS = ["🥇", "🥈", "🥉"];
 const MEDAL_ORDINALS = ["1st", "2nd", "3rd"];
 
-/** A best-time line's right-end label with a collision-adjusted y position. */
+/** Gutter label and non-overlapping hit area for a best-time line. */
 interface MedalLabel {
   finish: TopFinish;
   labelY: number;
+  top: number;
+  bottom: number;
 }
 
 /** Which value the y-axis (and its gutter labels) display. */
@@ -130,14 +132,33 @@ export function FinishTimeChart({
       // times can be only seconds apart, so nudge labels apart vertically to
       // keep them legible when the lines nearly coincide.
       const labelLayout: MedalLabel[] = topFinishes
-        .map((finish) => ({ finish, labelY: y(finish.finishTimeSeconds) }))
+        .map((finish) => {
+          const lineY = y(finish.finishTimeSeconds);
+          return { finish, labelY: lineY, top: lineY - 5, bottom: lineY + 5 };
+        })
         .reverse();
-      for (let i = 1; i < labelLayout.length; i++) {
-        const minY = labelLayout[i - 1].labelY + MEDAL_LABEL_MIN_GAP;
-        if (labelLayout[i].labelY < minY) labelLayout[i].labelY = minY;
+      for (let i = 0; i < labelLayout.length; i++) {
+        const label = labelLayout[i];
+        const previous = labelLayout[i - 1];
+        if (previous) {
+          label.labelY = Math.max(
+            label.labelY,
+            previous.labelY + MEDAL_LABEL_MIN_GAP,
+          );
+          // Split overlapping targets halfway between their reference lines.
+          if (label.top < previous.bottom) {
+            label.top = previous.bottom = (label.top + previous.bottom) / 2;
+          }
+        }
+        const remaining = labelLayout.length - i - 1;
+        label.labelY = Math.min(
+          label.labelY,
+          innerHeight - 5 - remaining * MEDAL_LABEL_MIN_GAP,
+        );
       }
 
-      g.selectAll<SVGTextElement, MedalLabel>(".medal-label")
+      const labels = g
+        .selectAll<SVGTextElement, MedalLabel>(".medal-label")
         .data(labelLayout)
         .enter()
         .append("text")
@@ -147,26 +168,22 @@ export function FinishTimeChart({
         .attr("dy", "0.35em")
         .attr("font-size", "10px")
         .attr("fill", (d: MedalLabel) => medalColor(d.finish.rank))
-        .attr("pointer-events", "none")
+        .attr("cursor", "help")
         .text((d: MedalLabel) => formatMetric(d.finish.finishTimeSeconds));
 
-      // Wide transparent hit area so the thin lines are easy to hover.
       const medalHitAreas = medalGroup
-        .selectAll<SVGLineElement, TopFinish>(".medal-hit")
-        .data(topFinishes)
+        .selectAll<SVGRectElement, MedalLabel>(".medal-hit")
+        .data(labelLayout)
         .enter()
-        .append("line")
+        .append("rect")
         .attr("class", "medal-hit")
-        .attr("x1", 0)
-        .attr("x2", innerWidth)
-        .attr("y1", (d: TopFinish) => y(d.finishTimeSeconds))
-        .attr("y2", (d: TopFinish) => y(d.finishTimeSeconds))
-        .attr("stroke", "transparent")
-        .attr("stroke-width", 10)
-        .style("pointer-events", "stroke")
-        .style("cursor", "pointer");
+        .attr("width", innerWidth)
+        .attr("y", (d) => d.top)
+        .attr("height", (d) => d.bottom - d.top)
+        .attr("fill", "transparent")
+        .attr("cursor", "help");
 
-      attachTooltipHandlers(medalHitAreas, tooltip, (finish) => [
+      const medalTooltip = ({ finish }: MedalLabel) => [
         {
           text: `${MEDAL_GLYPHS[finish.rank - 1]} ${
             MEDAL_ORDINALS[finish.rank - 1]
@@ -177,7 +194,9 @@ export function FinishTimeChart({
         { text: formatEventDate(finish.run.eventDate) },
         { text: `Time: ${formatTime(finish.finishTimeSeconds)}` },
         { text: `Pace: ${formatPace(finish.finishTimeSeconds)}` },
-      ]);
+      ];
+      attachTooltipHandlers(medalHitAreas, tooltip, medalTooltip);
+      attachTooltipHandlers(labels, tooltip, medalTooltip);
 
       const points = renderJitteredPoints(plot, visibleRuns, x, y, {
         value: (d) => d.finishTimeSeconds,
