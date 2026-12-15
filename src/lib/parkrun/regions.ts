@@ -7,7 +7,12 @@ const NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse";
 const USER_AGENT = "parkrun-dashboard/1.0";
 // Regularly-run scripts are limited to four requests per minute.
 // https://operations.osmfoundation.org/policies/nominatim/
-export const NOMINATIM_REQUEST_INTERVAL_MS = 15_000;
+const NOMINATIM_REQUEST_INTERVAL_MS = 15_000;
+const NOMINATIM_TIMEOUT_MS = 30_000;
+// Leave at least 15 minutes of the 45-minute Vercel build for other work.
+const PRODUCTION_LOOKUP_LIMIT = Math.floor(
+  (30 * 60_000) / (NOMINATIM_TIMEOUT_MS + NOMINATIM_REQUEST_INTERVAL_MS),
+);
 
 const ResolvedRegionSchema = z
   .string()
@@ -34,6 +39,7 @@ export async function fetchRegion(
       {
         // The outer loop controls the Nominatim request interval.
         retries: 0,
+        timeoutMs: NOMINATIM_TIMEOUT_MS,
         fetchImpl,
       },
     );
@@ -72,14 +78,22 @@ export function resolveRegions(
 
   return cache.resolve([...keyToCoords.keys()], async (missing) => {
     const results = new Map<string, string>();
-    console.log(`Fetching ${missing.length} region(s) from Nominatim`);
-    for (let i = 0; i < missing.length; i++) {
+    const count =
+      process.env.VERCEL_ENV === "production"
+        ? Math.min(missing.length, PRODUCTION_LOOKUP_LIMIT)
+        : missing.length;
+    console.log(`Fetching ${count} region(s) from Nominatim`);
+    const deferred = missing.length - count;
+    if (deferred > 0) {
+      console.log(`Deferring ${deferred} region(s) to later builds`);
+    }
+    for (let i = 0; i < count; i++) {
       if (i > 0) {
         await new Promise((r) => setTimeout(r, NOMINATIM_REQUEST_INTERVAL_MS));
       }
       const region = await fetchRegion(keyToCoords.get(missing[i])!);
       if (region) results.set(missing[i], region);
-      console.log(`  Region progress: ${i + 1}/${missing.length}`);
+      console.log(`  Region progress: ${i + 1}/${count}`);
     }
     return results;
   });

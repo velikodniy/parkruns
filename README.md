@@ -51,8 +51,10 @@ Keep credentials out of the profile and the `public/` directory.
 ## Publishing
 
 Vercel releases `main` automatically. Production builds use a private Vercel
-Blob cache. A private schedule requests a rebuild every Saturday in the
-15-minute window starting at 12:00 UTC.
+Blob cache. Each production build resolves up to 40 uncached UK locations
+to keep the build within Vercel's time limit. Remaining locations show the
+UK flag until a later build resolves them. A private schedule requests a
+rebuild every Saturday in the 15-minute window starting at 12:00 UTC.
 
 To request a manual rebuild, run `vercel schedules invoke refresh` from the
 linked project with an authorized account.
