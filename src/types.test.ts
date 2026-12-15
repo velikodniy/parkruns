@@ -43,3 +43,12 @@ test("WeatherSchema rejects non-finite observations", () => {
     false,
   );
 });
+
+test("last place is valid but positions beyond the field are not", () => {
+  const last = { ...validRun, position: 100 };
+  deepStrictEqual(RunSchema.parse(last), last);
+  deepStrictEqual(
+    RunSchema.safeParse({ ...last, position: 101 }).success,
+    false,
+  );
+});

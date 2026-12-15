@@ -16,26 +16,31 @@ export const WeatherSchema = z.object({
   windDirectionDeg: z.number().finite(),
 });
 
-export const RunSchema = z.object({
-  eventName: z.string().min(1),
-  eventId: z.number().int().positive(),
-  eventEdition: z.number().int().positive(),
-  eventDate: z.string().datetime(),
-  finishTime: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
-  finishTimeSeconds: z.number().int().positive(),
-  position: z.number().int().positive(),
-  totalFinishers: z.number().int().positive(),
-  genderPosition: z.number().int().positive(),
-  ageGrade: z.number().min(0),
-  ageCategory: z.string().min(1),
-  wasPb: z.boolean(),
-  wasFirstVisit: z.boolean(),
-  countryISO: z.string().nullable().optional(),
-  eventUrl: z.string().nullable().optional(),
-  resultsUrl: z.string().nullable().optional(),
-  coordinates: z.tuple([z.number(), z.number()]).nullable().optional(), // [lat, lng] (LatLng order)
-  weather: WeatherSchema.nullable().optional(),
-});
+export const RunSchema = z
+  .object({
+    eventName: z.string().min(1),
+    eventId: z.number().int().positive(),
+    eventEdition: z.number().int().positive(),
+    eventDate: z.string().datetime(),
+    finishTime: z.string().regex(/^\d{1,2}:\d{2}(:\d{2})?$/),
+    finishTimeSeconds: z.number().int().positive(),
+    position: z.number().int().positive(),
+    totalFinishers: z.number().int().positive(),
+    genderPosition: z.number().int().positive(),
+    ageGrade: z.number().min(0),
+    ageCategory: z.string().min(1),
+    wasPb: z.boolean(),
+    wasFirstVisit: z.boolean(),
+    countryISO: z.string().nullable().optional(),
+    eventUrl: z.string().nullable().optional(),
+    resultsUrl: z.string().nullable().optional(),
+    coordinates: z.tuple([z.number(), z.number()]).nullable().optional(), // [lat, lng] (LatLng order)
+    weather: WeatherSchema.nullable().optional(),
+  })
+  .refine((run) => run.position <= run.totalFinishers, {
+    path: ["position"],
+    message: "Finish position exceeds the number of finishers",
+  });
 
 export const ProfileSchema = z.object({
   schemaVersion: z.literal(1),
