@@ -54,8 +54,14 @@ export const OpenMeteoResponseSchema = z
 
 export type OpenMeteoResponse = z.infer<typeof OpenMeteoResponseSchema>;
 
+function coordinateKey(value: number): string {
+  const rounded = value.toFixed(4);
+  // A key must survive parsing and reformatting when grouping cache misses.
+  return rounded === "-0.0000" ? "0.0000" : rounded;
+}
+
 function locationKey(latitude: number, longitude: number): string {
-  return `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+  return `${coordinateKey(latitude)},${coordinateKey(longitude)}`;
 }
 
 async function fetchWeatherForLocation(

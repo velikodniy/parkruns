@@ -2,7 +2,7 @@ import { deepStrictEqual } from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import {
   clusterDates,
   fetchWeatherForRuns,
@@ -102,7 +102,7 @@ test("OpenMeteoResponseSchema rejects mismatched hourly arrays", () => {
   deepStrictEqual(OpenMeteoResponseSchema.safeParse(response).success, false);
 });
 
-test("fetchWeatherForRuns retries a failed Open-Meteo response body", async (t) => {
+async function isolateCache(t: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "parkruns-weather-"));
   const previousDirectory = process.cwd();
   process.chdir(directory);
@@ -110,6 +110,27 @@ test("fetchWeatherForRuns retries a failed Open-Meteo response body", async (t) 
     process.chdir(previousDirectory);
     await rm(directory, { recursive: true, force: true });
   });
+}
+
+test("rounded negative zero keeps weather available on cold and warm reads", async (t) => {
+  await isolateCache(t);
+  const requests = t.mock.method(globalThis, "fetch", () =>
+    Promise.resolve(Response.json(RESPONSE)),
+  );
+  const coordinates: [number, number] = [51.5, -0.00001];
+  const eventDate = "2026-05-09";
+  const key = getWeatherKey(coordinates, eventDate);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const observations = await fetchWeatherForRuns([
+      { coordinates, eventDate },
+    ]);
+    deepStrictEqual(observations.get(key)?.temperatureC, 9);
+  }
+  deepStrictEqual(requests.mock.callCount(), 1);
+});
+
+test("fetchWeatherForRuns retries a failed Open-Meteo response body", async (t) => {
+  await isolateCache(t);
 
   let calls = 0;
   t.mock.method(globalThis, "fetch", () => {
