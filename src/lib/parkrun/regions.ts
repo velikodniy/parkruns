@@ -23,6 +23,10 @@ const cache = new JsonCache<string>("regions.json", {
   schema: ResolvedRegionSchema,
 });
 
+// Coordinate keys always contain a comma. Store the next untried key in the
+// same atomic file as the results, even if a whole batch failed.
+const NEXT_LOOKUP = "$nextLookup";
+
 export async function fetchRegion(
   coordinates: LatLng,
   fetchImpl: typeof fetch = fetch,
@@ -69,34 +73,52 @@ export async function fetchRegion(
   }
 }
 
-export function resolveRegions(
+export async function resolveRegions(
   coordinates: readonly LatLng[],
 ): Promise<Map<string, string>> {
   const keyToCoords = new Map(
     coordinates.map((value) => [getRegionKey(value), value]),
   );
 
-  return cache.resolve([...keyToCoords.keys()], async (missing) => {
-    const results = new Map<string, string>();
-    const count =
-      process.env.VERCEL_ENV === "production"
-        ? Math.min(missing.length, PRODUCTION_LOOKUP_LIMIT)
-        : missing.length;
-    console.log(`Fetching ${count} region(s) from Nominatim`);
-    const deferred = missing.length - count;
-    if (deferred > 0) {
-      console.log(`Deferring ${deferred} region(s) to later builds`);
+  const regions = await cache.load();
+  const next = regions.get(NEXT_LOOKUP);
+  regions.delete(NEXT_LOOKUP);
+  const previousSize = regions.size;
+  const missing = [...keyToCoords.keys()].filter((key) => !regions.has(key));
+  const count =
+    process.env.VERCEL_ENV === "production"
+      ? Math.min(missing.length, PRODUCTION_LOOKUP_LIMIT)
+      : missing.length;
+  const deferred = missing.length - count;
+  let start = 0;
+  if (deferred > 0) {
+    // Run order can change between builds. Resume in stable coordinate order.
+    missing.sort();
+    if (next)
+      start = Math.max(
+        0,
+        missing.findIndex((key) => key >= next),
+      );
+    regions.set(NEXT_LOOKUP, missing[(start + count) % missing.length]);
+    console.log(`Deferring ${deferred} region(s) to later builds`);
+  }
+  if (count) console.log(`Fetching ${count} region(s) from Nominatim`);
+  for (let i = 0; i < count; i++) {
+    if (i > 0) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(resolve, NOMINATIM_REQUEST_INTERVAL_MS);
+      await promise;
     }
-    for (let i = 0; i < count; i++) {
-      if (i > 0) {
-        await new Promise((r) => setTimeout(r, NOMINATIM_REQUEST_INTERVAL_MS));
-      }
-      const region = await fetchRegion(keyToCoords.get(missing[i])!);
-      if (region) results.set(missing[i], region);
-      console.log(`  Region progress: ${i + 1}/${count}`);
+    const key = missing[(start + i) % missing.length];
+    const region = await fetchRegion(keyToCoords.get(key)!);
+    if (region && ResolvedRegionSchema.safeParse(region).success) {
+      regions.set(key, region);
     }
-    return results;
-  });
+    console.log(`  Region progress: ${i + 1}/${count}`);
+  }
+  if (next || regions.size > previousSize) await cache.save(regions);
+  regions.delete(NEXT_LOOKUP);
+  return regions;
 }
 
 export function getRegionKey([latitude, longitude]: LatLng): string {

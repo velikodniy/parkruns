@@ -29,15 +29,22 @@ test("production region resolution stays within budget and extends the cache on 
     -0.1,
   ]);
   const attempts: string[] = [];
+  const unavailable = new Set<string>();
+  let outage = true;
   let requestStarted: () => void;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const { searchParams } = new URL(String(input));
-    attempts.push(`${searchParams.get("lon")},${searchParams.get("lat")}`);
+    const key = `${searchParams.get("lon")},${searchParams.get("lat")}`;
+    attempts.push(key);
     requestStarted();
     // Successful requests can take nearly the full 30-second timeout.
     const { promise, resolve } = Promise.withResolvers<void>();
     setTimeout(resolve, 29_999);
     await promise;
+    if (outage) unavailable.add(key);
+    if (unavailable.has(key)) {
+      return Response.json({ address: { country_code: "gb" } });
+    }
     return Response.json({ address: { "ISO3166-2-lvl4": "GB-ENG" } });
   });
 
@@ -59,6 +66,15 @@ test("production region resolution stays within budget and extends the cache on 
     return { regions, elapsed: Date.now() - startedAt };
   }
 
+  // All lookups in the first batch fail and stay unresolved. Later builds
+  // must still reach the deferred locations, even if the API reorders runs.
+  const failed = await resolveWithClock();
+  deepStrictEqual(failed.regions, new Map());
+  ok(unavailable.size > 0 && unavailable.size < coordinates.length);
+  ok(failed.elapsed <= 30 * 60_000);
+  outage = false;
+  attempts.length = 0;
+
   const first = await resolveWithClock();
   const firstBatchSize = attempts.length;
   ok(firstBatchSize > 0 && firstBatchSize < coordinates.length);
@@ -68,8 +84,10 @@ test("production region resolution stays within budget and extends the cache on 
     new Map(attempts.map((key) => [key, "gb-eng"])),
   );
 
+  coordinates.reverse();
   const second = await resolveWithClock();
   ok(attempts.length > firstBatchSize && attempts.length < coordinates.length);
+  ok(attempts.every((key) => !unavailable.has(key)));
   ok(second.elapsed <= 30 * 60_000);
   strictEqual(new Set(attempts).size, attempts.length);
   deepStrictEqual(
@@ -78,6 +96,7 @@ test("production region resolution stays within budget and extends the cache on 
   );
 
   delete process.env.VERCEL_ENV;
+  unavailable.clear();
   const local = await resolveWithClock();
   strictEqual(attempts.length, coordinates.length);
   deepStrictEqual(
