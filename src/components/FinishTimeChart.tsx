@@ -203,7 +203,9 @@ export function FinishTimeChart({
       attachTooltipHandlers(medalHitAreas, tooltip, medalTooltip);
       attachTooltipHandlers(labels, tooltip, medalTooltip);
 
-      const points = renderJitteredPoints(plot, visibleRuns, x, y, {
+      // The end dates sit on the plot boundary. Keep the entire marker and
+      // its same-day jitter outside the line layer's clip path.
+      const points = renderJitteredPoints(g, visibleRuns, x, y, {
         value: (d) => d.finishTimeSeconds,
         radius: (d) => (medalRanks.has(d) || d.wasPb ? 6 : 3),
         fill: (d) => {
