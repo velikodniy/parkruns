@@ -25,6 +25,12 @@ export function PaginationControls({
         value={value}
         onChange={onChange}
         withPages={false}
+        getControlProps={(control) => ({
+          "aria-label":
+            control === "previous"
+              ? "Previous page of runs"
+              : "Next page of runs",
+        })}
         size="sm"
       />
     </Group>
